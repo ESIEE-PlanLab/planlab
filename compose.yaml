@@ -1,0 +1,66 @@
+services:
+  #frontend:
+  #  container_name: planlab-frontend
+  #  build: ./frontend
+  #  networks:
+  #    - web_net
+  #  depends_on:
+  #    - backend
+  #  ports:
+  #    - 8080:5173
+
+  backend:
+    container_name: planlab-backend
+    build: ./backend
+    networks:
+      - web_net
+      - data_net
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/planlab
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+    ports:
+      - 8081:8080
+
+  db:
+    container_name: planlab-db
+    image: postgres
+    restart: always
+    shm_size: 128mb
+    networks:
+      - data_net
+    volumes:
+      - ./database:/docker-entrypoint-initdb.d:ro
+      - db_data:/var/lib/postgresql
+    environment:
+      POSTGRES_DB: planlab
+      POSTGRES_PASSWORD: postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d planlab"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  adminer:
+    container_name: planlab-adminer
+    image: adminer
+    restart: always
+    ports:
+      - 8000:8080
+    networks:
+      - data_net
+    depends_on:
+      - db
+
+volumes:
+  db_data:
+
+networks:
+  web_net:
+    driver: bridge
+  data_net:
+    driver: bridge
+    #internal: true
