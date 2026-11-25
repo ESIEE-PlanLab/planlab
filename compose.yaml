@@ -1,5 +1,16 @@
 services:
-  # TODO: reverse proxy in nginx to avoid exposing backend ports
+  proxy:
+    container_name: planlab-proxy
+    image: nginx
+    ports:
+      - 8080:80
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - web_net
+    depends_on:
+      - frontend
+      - backend
 
   frontend:
     container_name: planlab-frontend
@@ -9,11 +20,7 @@ services:
     depends_on:
       - backend
     environment:
-      # Le code tourne dans le navigateur, pas dans le container
-      # Il faut ajouter un reverse proxy pour éviter de montrer le backend
-      VITE_API_URL: http://localhost:8081/api
-    ports:
-      - 8080:5173
+      VITE_API_URL: /api
 
   backend:
     container_name: planlab-backend
@@ -28,8 +35,6 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/planlab
       DB_USER: postgres
       DB_PASSWORD: postgres
-    ports:
-      - 8081:8080
 
   db:
     container_name: planlab-db
@@ -54,8 +59,9 @@ services:
     container_name: planlab-adminer
     image: adminer
     restart: always
+    profiles: ["dev"]
     ports:
-      - 8082:8080
+      - 127.0.0.1:8082:8080
     networks:
       - data_net
     depends_on:
