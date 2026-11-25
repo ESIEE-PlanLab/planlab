@@ -11,7 +11,7 @@ public class Tache {
     public enum Statut { A_FAIRE, EN_COURS, TERMINEE }
 
     @Id
-    @GeneratedValue
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     public Long id;
 
     public String nom;
