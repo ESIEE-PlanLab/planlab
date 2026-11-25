@@ -32,9 +32,10 @@ services:
       db:
         condition: service_healthy
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/planlab
+      DB_URL: jdbc:postgresql://db:5432/planlab
       DB_USER: postgres
-      DB_PASSWORD: postgres
+    secrets:
+      - db_password
 
   db:
     container_name: planlab-db
@@ -48,12 +49,14 @@ services:
       - db_data:/var/lib/postgresql
     environment:
       POSTGRES_DB: planlab
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d planlab"]
       interval: 5s
       timeout: 5s
       retries: 10
+    secrets:
+      - db_password
 
   adminer:
     container_name: planlab-adminer
@@ -61,9 +64,10 @@ services:
     restart: always
     profiles: ["dev"]
     ports:
-      - 127.0.0.1:8082:8080
+      - 127.0.0.1:8081:8080
     networks:
       - data_net
+      - admin_net
     depends_on:
       - db
 
@@ -75,4 +79,10 @@ networks:
     driver: bridge
   data_net:
     driver: bridge
-    #internal: true
+    #internal: true  # We might want to access the container to check db ?
+  admin_net:
+    driver: bridge
+
+secrets:
+  db_password:
+    file: secrets/db_password.txt
