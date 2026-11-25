@@ -1,13 +1,19 @@
 services:
-  #frontend:
-  #  container_name: planlab-frontend
-  #  build: ./frontend
-  #  networks:
-  #    - web_net
-  #  depends_on:
-  #    - backend
-  #  ports:
-  #    - 8080:5173
+  # TODO: reverse proxy in nginx to avoid exposing backend ports
+
+  frontend:
+    container_name: planlab-frontend
+    build: ./frontend
+    networks:
+      - web_net
+    depends_on:
+      - backend
+    environment:
+      # Le code tourne dans le navigateur, pas dans le container
+      # Il faut ajouter un reverse proxy pour éviter de montrer le backend
+      VITE_API_URL: http://localhost:8081/api
+    ports:
+      - 8080:5173
 
   backend:
     container_name: planlab-backend
@@ -49,7 +55,7 @@ services:
     image: adminer
     restart: always
     ports:
-      - 8000:8080
+      - 8082:8080
     networks:
       - data_net
     depends_on:
