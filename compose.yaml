@@ -1,33 +1,24 @@
 services:
-  proxy:
-    container_name: planlab-proxy
-    image: nginx
+  frontend:
+    container_name: planlab-front
+    build: 
+      context: ./frontend
+      target: prod
     ports:
       - 8080:80
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     networks:
-      - web_net
-    depends_on:
-      - frontend
-      - backend
-
-  frontend:
-    container_name: planlab-frontend
-    build: ./frontend
-    networks:
-      - web_net
+      - webnet
     depends_on:
       - backend
-    environment:
-      VITE_API_URL: /api
 
   backend:
-    container_name: planlab-backend
-    build: ./backend
+    container_name: planlab-back
+    build: 
+      context: ./backend
+      target: prod
     networks:
-      - web_net
-      - data_net
+      - webnet
+      - datanet
     depends_on:
       db:
         condition: service_healthy
@@ -39,14 +30,14 @@ services:
 
   db:
     container_name: planlab-db
-    image: postgres
+    image: postgres:19-alpine
     restart: always
     shm_size: 128mb
     networks:
-      - data_net
+      - datanet
     volumes:
       - ./database:/docker-entrypoint-initdb.d:ro
-      - db_data:/var/lib/postgresql
+      - pgdata:/var/lib/postgresql
     environment:
       POSTGRES_DB: planlab
       POSTGRES_PASSWORD_FILE: /run/secrets/db_password
@@ -58,30 +49,15 @@ services:
     secrets:
       - db_password
 
-  adminer:
-    container_name: planlab-adminer
-    image: adminer
-    restart: always
-    profiles: ["dev"]
-    ports:
-      - 127.0.0.1:8081:8080
-    networks:
-      - data_net
-      - admin_net
-    depends_on:
-      - db
-
 volumes:
-  db_data:
+  pgdata:
 
 networks:
-  web_net:
+  webnet:
     driver: bridge
-  data_net:
+  datanet:
     driver: bridge
-    #internal: true  # We might want to access the container to check db ?
-  admin_net:
-    driver: bridge
+    internal: true
 
 secrets:
   db_password:

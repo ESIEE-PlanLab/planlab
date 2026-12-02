@@ -4,7 +4,7 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/planlab}
     username: ${DB_USER:planlab}
-    password: ${db_password:planlab}
+    password: ${db_password}
   jpa:
     hibernate:
       ddl-auto: update
