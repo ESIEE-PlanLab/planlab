@@ -1,3 +1,5 @@
+name: planlab-prod
+
 services:
   frontend:
     container_name: planlab-front

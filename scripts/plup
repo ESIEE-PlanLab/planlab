@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Lance un environnement.   Usage : ./plup <dev|prod> [--build]
+cd "$(dirname "$0")/.." || exit 1
+case "$1" in
+dev) FILE=compose.dev.yaml ;;
+prod) FILE=compose.yaml ;;
+*)
+  echo "Usage : ./plup <dev|prod> [--build]"
+  exit 1
+  ;;
+esac
+echo "$1" >.plenv # mémorise l'environnement lancé, pour plstop
+docker compose -f "$FILE" up -d "${@:2}"

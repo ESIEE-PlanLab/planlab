@@ -1,7 +1,4 @@
-# TODO :
-# - hot reload when there are changes
-# - swagger ?
-# - webnet still in use after docker compose down
+name: planlab_dev
 
 services:
   proxy:
@@ -25,8 +22,8 @@ services:
     networks:
       - webnet
     volumes:
-      - ./frontend:/app
-      - /app/node_modules
+      - ./frontend/src:/app/src
+      - ./frontend/index.html:/app/index.html:ro
     depends_on:
       - backend
     environment:
@@ -41,7 +38,7 @@ services:
       - webnet
       - datanet
     volumes:
-      - ./backend:/app
+      - ./backend/src:/app/src
       - maven-cache:/root/.m2
     depends_on:
       db:

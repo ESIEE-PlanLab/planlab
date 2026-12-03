@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Ouvre un terminal (ou lance une commande) dans un service de l'environnement lancé.
+# Usage : plexec <service> [commande]   (par défaut : sh)
+cd "$(dirname "$0")/.." || exit 1   # racine du projet (les scripts sont dans scripts/)
+case "$(cat .plenv 2>/dev/null)" in
+  dev)  FILE=compose.dev.yaml ;;
+  prod) FILE=compose.yaml ;;
+  *)    echo "Aucun environnement lancé avec plup."; exit 1 ;;
+esac
+[ -n "$1" ] || { echo "Usage : plexec <service> [commande]"; exit 1; }
+SERVICE="$1"; shift
+docker compose -f "$FILE" exec "$SERVICE" "${@:-sh}"

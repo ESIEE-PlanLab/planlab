@@ -7,7 +7,7 @@ This is a test !
 - Backend:  Spring
 - Database: Postgres
 
-## Run
+## Setup
 
 ### Prerequisite
 
@@ -23,41 +23,77 @@ mkdir secrets
 echo your_password > secrets/db_password.txt
 ```
 
-### Run it for the first time
+### Scripts
+
+The `scripts` directory contains shortcuts for the Docker commands. They work from any directory.
+
+Make the scripts executable (once):
 
 ```shell
-docker compose up -d --build
+chmod +x scripts/pl*
 ```
 
-You can then access the app : `localhost:8080`
+Add the `scripts` directory to your `PATH`, replacing `/path/to/planlab` with the project path (`pwd` at the project root):
 
-### Run it
+- **Bash**: add to `~/.bashrc`, then run `source ~/.bashrc`
 
-```shell
-docker compose up -d
-```
+  ```shell
+  export PATH="/path/to/planlab/scripts:$PATH"
+  ```
 
-### Stop it 
+- **Zsh**: add to `~/.zshrc`, then run `source ~/.zshrc`
 
-```shell
-docker compose down
-```
+  ```shell
+  export PATH="/path/to/planlab/scripts:$PATH"
+  ```
 
-You can add `-v` at the end to remove the volumes and delete all the data.
+- **Fish**: run once
 
-### Dev profile
+  ```shell
+  fish_add_path /path/to/planlab/scripts
+  ```
 
-There is a dev profile you can add with docker compose to access a way to manage the databse with adminer :
+Check with `type plup`.
 
-```shell
-docker compose --profile dev up -d --build
-```
+## Run
 
-You can then access adminer : `localhost:8081`
+| Command | Description | Docker equivalent |
+|---|---|---|
+| `plup <dev\|prod> [--build]` | Start an environment | `docker compose -f <file> up -d [--build]` |
+| `plbuild <dev\|prod> [service...]` | Build the images | `docker compose -f <file> build [service...]` |
+| `pldown [-v]` | Stop the running environment (`-v` also removes the volumes) | `docker compose -f <file> down [-v]` |
+| `plrestart <service>` | Restart a service of the running environment | `docker compose -f <file> restart <service>` |
+| `pllogs [service]` | Follow the logs of the running environment | `docker compose -f <file> logs -f --tail=100 [service]` |
+| `plclean <dev\|prod>` | Delete the database data | `docker compose -f <file> down` then `docker volume rm <project>_pgdata` |
+| `plfullclean <dev\|prod>` | Delete all the volumes | `docker compose -f <file> down -v --remove-orphans` |
+| `plexec <service> [command]` | Open a shell (or run a command) in a service of the running environment | `docker compose -f <file> exec <service> [command]` |
 
-You will also have to stop it with the dev profile :
+`<file>` is `compose.dev.yaml` for `dev` and `compose.yaml` for `prod`.
+`plup` remembers the started environment in a `.plenv` file, used by `pldown`, `plrestart` and `pllogs`.
 
-```shell
-docker compose --profile dev down
-``` 
+Once started, the app is available at `localhost:8080`.
 
+## Environment
+
+There are two environments, each with its own Compose file. Only one can run at a time. In both, the app is available at `localhost:8080`.
+
+### Development (`dev`)
+
+File: `compose.dev.yaml`. Used to work on the code.
+
+- **proxy**: Nginx, the only exposed service. It forwards `/` to the Vite server and `/api` to the backend.
+- **frontend**: Vite development server. The source code is mounted into the container, so changes are applied instantly in the browser (hot reload).
+- **backend**: Spring Boot started with Maven. The source code is mounted into the container: run `plrestart backend` to recompile and apply your changes.
+- **db**: PostgreSQL, not exposed, with its data kept in a volume.
+
+Each container is accessible, it can be useful for debugging. To go into a running container, use `plexec`.
+
+### Production (`prod`)
+
+File: `compose.yaml`. Used on the server, as light as possible.
+
+- **frontend**: the static files are built during the image build and served by Nginx, which also forwards the `/api` requests to the backend. It is the only exposed service.
+- **backend**: the application is packaged as a JAR and runs on a slim Java runtime image (JRE only).
+- **db**: PostgreSQL, not exposed, with its data kept in a volume.
+
+The code is copied into the images instead of being mounted: rebuild with `plup prod --build` after a change.

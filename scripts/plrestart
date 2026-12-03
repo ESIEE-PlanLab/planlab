@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Relance un service de l'environnement lancé avec plup.   Usage : ./plrestart <service>
+cd "$(dirname "$0")/.." || exit 1
+case "$(cat .plenv 2>/dev/null)" in
+dev) FILE=compose.dev.yaml ;;
+prod) FILE=compose.yaml ;;
+*)
+  echo "Aucun environnement lancé avec plup."
+  exit 1
+  ;;
+esac
+[ -n "$1" ] || {
+  echo "Usage : ./plrestart <service>"
+  exit 1
+}
+docker compose -f "$FILE" restart "$@"

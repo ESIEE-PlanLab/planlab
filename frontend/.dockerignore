@@ -3,3 +3,5 @@ dist
 .git
 *.md
 Dockerfile
+.dockerignore
+.env*

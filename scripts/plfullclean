@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Arrête un environnement et supprime tous ses volumes (base, cache Maven...).
+# Usage : ./plfullclean <dev|prod>
+cd "$(dirname "$0")/.." || exit 1
+case "$1" in
+dev) FILE=compose.dev.yaml ;;
+prod) FILE=compose.yaml ;;
+*)
+  echo "Usage : ./plfullclean <dev|prod>"
+  exit 1
+  ;;
+esac
+docker compose -f "$FILE" down -v --remove-orphans
+[ "$(cat .plenv 2>/dev/null)" = "$1" ] && rm -f .plenv
+exit 0

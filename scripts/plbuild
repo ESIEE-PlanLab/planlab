@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Construit les images.   Usage : ./plbuild <dev|prod> [service...]   (sans service : toutes)
+cd "$(dirname "$0")/.." || exit 1
+case "$1" in
+dev) FILE=compose.dev.yaml ;;
+prod) FILE=compose.yaml ;;
+*)
+  echo "Usage : ./plbuild <dev|prod> [service...]"
+  exit 1
+  ;;
+esac
+docker compose -f "$FILE" build "${@:2}"

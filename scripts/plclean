@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Arrête un environnement et supprime les données de la base (volume pgdata uniquement).
+# Usage : ./plclean <dev|prod>
+cd "$(dirname "$0")/.." || exit 1
+case "$1" in
+dev) FILE=compose.dev.yaml ;;
+prod) FILE=compose.yaml ;;
+*)
+  echo "Usage : ./plclean <dev|prod>"
+  exit 1
+  ;;
+esac
+PROJECT="$(docker compose -f "$FILE" config | sed -n 's/^name: //p')"
+docker compose -f "$FILE" down
+docker volume rm "${PROJECT}_pgdata"
+[ "$(cat .plenv 2>/dev/null)" = "$1" ] && rm -f .plenv
+exit 0
