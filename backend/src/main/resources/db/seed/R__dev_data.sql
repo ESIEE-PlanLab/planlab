@@ -1,7 +1,5 @@
 -- Usage : psql -h localhost -U planlab -d planlab -f backend/db/data.sql
 
-BEGIN;
-
 TRUNCATE tache, project RESTART IDENTITY;
 
 INSERT INTO project (nom, description) VALUES
@@ -22,5 +20,3 @@ FROM (VALUES
     ('Matériaux recyclés',        'Préparation des échantillons', 'EXPERIMENTALE', 'A_FAIRE')
 ) AS t (projet, nom, type, statut)
 JOIN project p ON p.nom = t.projet;
-
-COMMIT;

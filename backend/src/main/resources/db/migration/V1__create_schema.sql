@@ -1,7 +1,5 @@
 -- Usage : psql -h localhost -U planlab -d planlab -f backend/db/init.sql
 
-BEGIN;
-
 DROP TABLE IF EXISTS tache;
 DROP TABLE IF EXISTS project;
 
@@ -25,5 +23,3 @@ CREATE TABLE tache (
 );
 
 CREATE INDEX idx_tache_project_id ON tache (project_id);
-
-COMMIT;

@@ -11,7 +11,8 @@ services:
     networks:
       - webnet
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
   backend:
     container_name: planlab-back
@@ -27,6 +28,12 @@ services:
     environment:
       DB_URL: jdbc:postgresql://db:5432/planlab
       DB_USER: postgres
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1" ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 120s
     secrets:
       - db_password
 
@@ -38,7 +45,6 @@ services:
     networks:
       - datanet
     volumes:
-      - ./database:/docker-entrypoint-initdb.d:ro
       - pgdata:/var/lib/postgresql
     environment:
       POSTGRES_DB: planlab
