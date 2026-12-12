@@ -1,6 +1,6 @@
 # Planlab
 
-Testing if main is secure...
+This is the first release !
 
 This is a test !
 
