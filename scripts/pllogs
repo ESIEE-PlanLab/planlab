@@ -3,9 +3,9 @@
 cd "$(dirname "$0")/.." || exit 1
 case "$(cat .plenv 2>/dev/null)" in
 dev) FILE=compose.dev.yaml ;;
-prod) FILE=compose.yaml ;;
+prod) FILE=compose.build.yaml ;;
 *)
-  echo "Aucun environnement lancé avec plup."
+  echo "No environment is running."
   exit 1
   ;;
 esac

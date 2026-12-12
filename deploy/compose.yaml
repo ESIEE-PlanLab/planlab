@@ -1,13 +1,12 @@
-name: planlab-prod
+name: planlab
 
 services:
   frontend:
     container_name: planlab-front
-    build: 
-      context: ./frontend
-      target: prod
+    image: ghcr.io/esiee-planlab/planlab-frontend:${PLANLAB_VERSION:-latest}
+    restart: unless-stopped
     ports:
-      - 8080:80
+      - ${PLANLAB_PORT:-8080}:80
     networks:
       - webnet
     depends_on:
@@ -16,9 +15,8 @@ services:
 
   backend:
     container_name: planlab-back
-    build: 
-      context: ./backend
-      target: prod
+    image: ghcr.io/esiee-planlab/planlab-backend:${PLANLAB_VERSION:-latest}
+    restart: unless-stopped
     networks:
       - webnet
       - datanet
@@ -33,14 +31,14 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
-      start_period: 120s
+      start_period: 60s
     secrets:
       - db_password
 
   db:
     container_name: planlab-db
     image: postgres:19-alpine
-    restart: always
+    restart: unless-stopped
     shm_size: 128mb
     networks:
       - datanet
@@ -69,4 +67,4 @@ networks:
 
 secrets:
   db_password:
-    file: secrets/db_password.txt
+    file: ./secrets/db_password.txt
