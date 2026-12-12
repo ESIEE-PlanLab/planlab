@@ -62,31 +62,74 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write      # create the release
+      packages: read       # download the published images
     steps:
       - uses: actions/checkout@v6
 
+      - name: Version from the tag
+        run: |
+          echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          echo "DIR=planlab-${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
       - name: Build the install bundle
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          DIR="planlab-$VERSION"
           mkdir "$DIR"
-          cp deploy/compose.yaml deploy/INSTALL.md "$DIR/"
-          sed "s/^PLANLAB_VERSION=.*/PLANLAB_VERSION=$VERSION/" deploy/.env.example > "$DIR/.env.example"
+          cp deploy/INSTALL.md deploy/.env.example "$DIR/"
+          # Writes the version in the compose file: the bundle always installs this version
+          sed "s/\${PLANLAB_VERSION:-latest}/$VERSION/g" deploy/compose.yaml > "$DIR/compose.yaml"
+          if grep -q 'PLANLAB_VERSION' "$DIR/compose.yaml"; then
+            echo "The version was not written in compose.yaml"; exit 1
+          fi
           tar czf "$DIR.tar.gz" "$DIR"
-          sha256sum "$DIR.tar.gz" > SHA256SUMS
+          echo "Content of $DIR.tar.gz:"
+          tar tzf "$DIR.tar.gz"
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Every image of the bundle (frontend, backend, postgres), for an install without internet
+      - name: Build the images archive
+        run: |
+          IMAGES=$(docker compose -f "$DIR/compose.yaml" config --images)
+          echo "$IMAGES"
+          for IMAGE in $IMAGES; do
+            docker pull --platform linux/amd64 "$IMAGE"
+          done
+          # shellcheck disable=SC2086
+          docker save $IMAGES | gzip > "planlab-images-$VERSION.tar.gz"
+          ls -lh "planlab-images-$VERSION.tar.gz"
+
+      - name: Checksums
+        run: sha256sum planlab-*.tar.gz > SHA256SUMS
 
       # Created as a draft: review the notes, then publish it on GitHub
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          cat > notes.md <<EOF
+          ## Files
+
+          | File | Content |
+          |---|---|
+          | \`$DIR.tar.gz\` | Install bundle: \`compose.yaml\`, \`.env.example\`, \`INSTALL.md\` |
+          | \`planlab-images-$VERSION.tar.gz\` | Docker images (linux/amd64), for a server without internet access |
+          | \`SHA256SUMS\` | Checksums of the archives |
+
+          Installation: see \`INSTALL.md\` in the bundle.
+
+          EOF
           PRERELEASE_FLAG=""
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+          if [[ "$VERSION" == *-* ]]; then
             PRERELEASE_FLAG="--prerelease"
           fi
           gh release create "$GITHUB_REF_NAME" \
-            planlab-*.tar.gz SHA256SUMS \
+            "$DIR.tar.gz" "planlab-images-$VERSION.tar.gz" SHA256SUMS \
             --title "PlanLab $GITHUB_REF_NAME" \
+            --notes-file notes.md \
             --generate-notes \
             --draft \
             --verify-tag \
