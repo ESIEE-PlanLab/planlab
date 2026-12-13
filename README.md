@@ -1,11 +1,6 @@
 # Planlab
 
-## Technical Stack 
-
-- Frontend: React
-- Calendar: BigSchedule
-- Backend:  Spring
-- Database: Postgres
+This project is an university project for EMGCU laboratory.
 
 ## Setup
 
@@ -76,33 +71,3 @@ Check with `type plup`.
 `plup` remembers the started environment in a `.plenv` file, used by `pldown`, `plrestart`, `pllogs` and `plexec`.
 
 Once started, the app is available at `localhost:8080`.
-
-## Environment
-
-There are two environments. Only one can run at a time. In both, the app is available at `localhost:8080`.
-
-### Development (`dev`)
-
-File: `compose.dev.yaml`. Used to work on the code.
-
-- **proxy**: Nginx, the only exposed service. It forwards `/` to the Vite server and `/api` to the backend.
-- **frontend**: Vite development server. The source code is mounted into the container, so changes are applied instantly in the browser (hot reload).
-- **backend**: Spring Boot started with Maven. The source code is mounted into the container: run `plrestart backend` to recompile and apply your changes.
-- **db**: PostgreSQL, not exposed, with its data kept in a volume.
-
-Each container is accessible, it can be useful for debugging. To go into a running container, use `plexec`.
-
-### Production (`prod`)
-
-Used to check the application locally, exactly as it will run on the server. It combines two files:
-
-- `deploy/compose.yaml`: the production configuration, delivered to the client in each release. The images are downloaded from GitHub Container Registry.
-- `compose.build.yaml`: local changes only. The images are built from the source code (tagged `:local`) instead of being downloaded, and the containers do not restart with Docker.
-
-The services:
-
-- **frontend**: the static files are built during the image build and served by Nginx, which also forwards the `/api` requests to the backend. It is the only exposed service.
-- **backend**: the application is packaged as a JAR and runs on a slim Java runtime image (JRE only).
-- **db**: PostgreSQL, not exposed, with its data kept in a volume.
-
-The code is copied into the images instead of being mounted: rebuild with `plup prod --build` after a change.
