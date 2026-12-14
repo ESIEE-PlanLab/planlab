@@ -37,6 +37,16 @@ jobs:
       - name: Unit and integration tests
         run: mvn -B verify
 
+      # JaCoCo report and compiled classes, for the Sonar analysis
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backend-coverage
+          path: |
+            backend/target/classes
+            backend/target/site/jacoco/jacoco.xml
+          if-no-files-found: error
+          retention-days: 1
+
   frontend:
     name: frontend
     runs-on: ubuntu-latest
@@ -55,8 +65,16 @@ jobs:
       - run: npm ci
       # Skipped if the script does not exist in package.json
       - run: npm run lint --if-present
-      - run: npm test
+      # Runs the tests and writes the coverage report (coverage/lcov.info)
+      - run: npm run test:coverage
       - run: npm run build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 1
 
   docker:
     name: docker (${{ matrix.service }})
@@ -78,6 +96,40 @@ jobs:
           push: false
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+
+  # Code quality: Sonar analysis with the coverage of the backend and frontend
+  # tests. Fails if the quality gate (Sonar way) fails.
+  sonar:
+    name: sonar
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0     # full history: Sonar needs it to find the new code
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: backend-coverage
+          path: backend/target
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: frontend-coverage
+          path: frontend/coverage
+
+      # Vitest writes paths relative to frontend/ (SF:src/...), Sonar expects
+      # paths relative to the repository root (SF:frontend/src/...)
+      - name: Fix the frontend coverage paths
+        run: sed -i 's|^SF:|SF:frontend/|' frontend/coverage/lcov.info
+
+      # Configuration in sonar-project.properties
+      - uses: SonarSource/sonarqube-scan-action@v8
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: -Dsonar.qualitygate.wait=true
 
   # Starts the production stack (the compose file delivered to the client,
   # with images built from the code) and checks that it answers
