@@ -1,11 +1,10 @@
 package com.planlab;
 
+import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.util.List;
 
 /** Toute l'API. CORS ouvert pour que n'importe quel front puisse s'y brancher. */
 @RestController
@@ -13,15 +12,13 @@ import java.util.List;
 @CrossOrigin(origins = "*")
 public class ApiController {
 
-    interface ProjectRepository extends JpaRepository<Project, Long> {
-    }
+    interface ProjectRepository extends JpaRepository<Project, Long> {}
 
     interface TacheRepository extends JpaRepository<Tache, Long> {
         List<Tache> findByProject_Id(Long projectId);
     }
 
-    record StatutRequest(Tache.Statut statut) {
-    }
+    record StatutRequest(Tache.Statut statut) {}
 
     private final ProjectRepository projects;
     private final TacheRepository taches;
