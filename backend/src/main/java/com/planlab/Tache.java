@@ -6,9 +6,16 @@ import jakarta.persistence.*;
 @Entity
 public class Tache {
 
-    public enum Type { GESTION, EXPERIMENTALE }
+    public enum Type {
+        GESTION,
+        EXPERIMENTALE
+    }
 
-    public enum Statut { A_FAIRE, EN_COURS, TERMINEE }
+    public enum Statut {
+        A_FAIRE,
+        EN_COURS,
+        TERMINEE
+    }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
