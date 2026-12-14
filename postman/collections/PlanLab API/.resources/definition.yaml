@@ -1,0 +1,9 @@
+$kind: collection
+description: |-
+  Une requête par route de l'API PlanLab, pour voir ce qu'elle renvoie.
+
+  Prérequis : environnement dev lancé (`plup dev`).
+  `taskId` vaut 1 (une tâche du seed). « creer_une_tache » le remplace par l'id de la tâche créée.
+variables:
+  baseUrl: http://localhost:8080/api
+  taskId: "1"
