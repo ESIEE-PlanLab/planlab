@@ -6,9 +6,9 @@ import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 
 @SpringBootApplication
 @EnableJpaRepositories(considerNestedRepositories = true)
-public class PlanLabApplication {
+public class Application {
 
     public static void main(String[] args) {
-        SpringApplication.run(PlanLabApplication.class, args);
+        SpringApplication.run(Application.class, args);
     }
 }
