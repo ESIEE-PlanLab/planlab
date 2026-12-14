@@ -1,5 +1,7 @@
 # Planlab
 
+CI unit tests.
+
 This project is an university project for EMGCU laboratory.
 
 ## Setup
