@@ -18,7 +18,7 @@ services:
 
   frontend:
     container_name: planlab-front
-    build: 
+    build:
       context: ./frontend
       target: dev
     networks:
@@ -31,7 +31,7 @@ services:
 
   backend:
     container_name: planlab-back
-    build: 
+    build:
       context: ./backend
       target: dev
     networks:
@@ -45,7 +45,8 @@ services:
         condition: service_healthy
     environment:
       DB_URL: jdbc:postgresql://db:5432/planlab
-      DB_USER: postgres
+      DB_USER: planlab
+      SPRING_DATASOURCE_PASSWORD: planlab
       SPRING_PROFILES_ACTIVE: dev
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1" ]
@@ -53,8 +54,6 @@ services:
       timeout: 3s
       retries: 5
       start_period: 120s
-    secrets:
-      - db_password
 
   db:
     container_name: planlab-db
@@ -63,18 +62,19 @@ services:
     shm_size: 128mb
     networks:
       - datanet
+    ports:
+      - 127.0.0.1:5432:5432
     volumes:
       - pgdata:/var/lib/postgresql
     environment:
       POSTGRES_DB: planlab
-      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+      POSTGRES_USER: planlab
+      POSTGRES_PASSWORD: planlab
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d planlab"]
       interval: 5s
       timeout: 5s
       retries: 10
-    secrets:
-      - db_password
 
 volumes:
   pgdata:
@@ -86,6 +86,3 @@ networks:
   datanet:
     driver: bridge
 
-secrets:
-  db_password:
-    file: secrets/db_password.txt
