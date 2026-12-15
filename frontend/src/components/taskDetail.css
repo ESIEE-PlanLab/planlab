@@ -1,0 +1,308 @@
+.planning-detail.task-panel,
+.planning-detail.day-panel {
+  --inset: clamp(16px, 1.5vw, 24px);
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border-radius: 15px;
+  box-shadow: 0 6px 22px #16283d0c;
+}
+.planning-detail .detail-heading {
+  background: var(--navy);
+  padding: 16px var(--inset) 0;
+}
+.task-panel .detail-heading h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.planning-detail .detail-return {
+  color: #d5e7ee;
+  background: transparent;
+  padding: 3px 0;
+  font-size: 13px;
+  gap: 7px;
+  font-weight: 500;
+}
+.planning-detail .detail-return:hover {
+  background: transparent;
+  color: white;
+  text-decoration: underline;
+}
+.planning-detail .detail-return:focus-visible {
+  outline-color: white;
+}
+.task-hero {
+  padding: 18px var(--inset) 22px;
+  background-color: var(--navy);
+  background-image: repeating-radial-gradient(
+    ellipse 85px 105px at 108% 120%,
+    transparent 0 9px,
+    #91d8cc20 10px,
+    transparent 11px 15px
+  );
+  background-position: right bottom;
+  background-size: 150px 100%;
+  background-repeat: no-repeat;
+}
+.task-category {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #d5e7ee;
+}
+.task-category .status {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 20px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.task-category .status::before {
+  content: '';
+  background: currentColor;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.task-panel .task-hero h3 {
+  margin-top: 12px;
+  color: white;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.28;
+  letter-spacing: -0.025em;
+}
+.task-body {
+  padding: var(--inset);
+  display: grid;
+  gap: 16px;
+}
+.task-period {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+}
+.date-stamp {
+  display: grid;
+  text-align: center;
+  flex: none;
+  min-width: 49px;
+  overflow: hidden;
+  border: 1px solid #cfe5df;
+  border-radius: 9px;
+  color: var(--navy);
+}
+.date-stamp span {
+  background: var(--mint);
+  color: var(--teal);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+}
+.date-stamp strong {
+  font-size: 20px;
+  line-height: 1.55;
+}
+.task-period p {
+  color: var(--navy);
+  font-weight: 600;
+  margin-top: 2px;
+}
+.task-panel .task-body dl {
+  margin: 0;
+  gap: 0;
+  border-top: 1px solid var(--border);
+}
+.task-panel dl div {
+  padding: 11px 0;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.task-panel dl div + div {
+  border-top: 1px solid var(--border);
+}
+.task-panel dt,
+.day-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.task-panel dt svg,
+.day-link svg {
+  color: var(--teal);
+  flex-shrink: 0;
+}
+.task-panel .missing-project {
+  color: var(--muted);
+  font-weight: 400;
+}
+.task-body .button.primary {
+  padding: 11px;
+  gap: 9px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.day-link {
+  background: white;
+  border: 0;
+  border-top: 1px solid var(--border);
+  padding: 16px var(--inset);
+  color: var(--teal);
+  font-size: 13px;
+  text-align: left;
+}
+.day-link:hover {
+  background: #f1faf7;
+}
+.day-link:focus-visible {
+  outline-offset: -4px;
+}
+.day-link svg:last-child {
+  margin-left: auto;
+}
+@media (min-width: 960px) {
+  .calendar-layout:not(.with-detail) .task-sheet {
+    display: grid;
+    grid-template-columns: 1fr 2fr;
+  }
+  .calendar-layout:not(.with-detail) .task-panel .detail-heading {
+    background: white;
+    padding-block: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .calendar-layout:not(.with-detail) .task-panel .detail-return {
+    color: var(--teal);
+    outline-color: var(--teal);
+  }
+  .calendar-layout:not(.with-detail) .task-body {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+  .calendar-layout:not(.with-detail) .task-body dl {
+    grid-column: 2;
+    grid-row: 1/3;
+    border: 0;
+  }
+  .calendar-layout:not(.with-detail) .task-body .button {
+    grid-column: 1/-1;
+  }
+}
+
+.day-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.day-hero .date-stamp {
+  background: white;
+  border: 0;
+}
+.day-hero h2 {
+  color: white;
+  font-size: 23px;
+  line-height: 1.25;
+  letter-spacing: -0.03em;
+  outline: none;
+}
+.day-hero small {
+  display: block;
+  color: #ceeee5;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+  margin-top: 3px;
+}
+.day-list {
+  display: grid;
+  gap: 12px;
+  padding: var(--inset);
+}
+.day-list h3 {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.day-panel .day-entry {
+  display: grid;
+  gap: 12px;
+  background: white;
+  color: var(--muted);
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  box-shadow: 0 3px 8px #16283d08;
+  text-align: left;
+  min-width: 0;
+  transition:
+    background 0.16s,
+    border-color 0.16s;
+}
+.day-panel .day-entry:hover {
+  background: #f6faf9;
+  border-color: var(--teal);
+}
+.day-entry .task-category {
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+.day-entry svg {
+  color: var(--teal);
+}
+.day-entry .staff {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  font-size: 13px;
+  font-weight: 400;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.day-entry .staff strong {
+  margin-left: auto;
+}
+.day-load {
+  display: flex;
+  gap: 10px;
+  background: #f5f8fa;
+  border-top: 1px solid var(--border);
+  padding: 16px var(--inset);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.day-load svg {
+  flex: none;
+  margin-top: 2px;
+}
+.day-panel .day-load h3 {
+  font-size: 14px;
+  margin-bottom: 3px;
+}
+.day-empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 16px;
+  text-align: center;
+  background: #f6faf9;
+  border-radius: 10px;
+}
+.day-empty svg {
+  color: var(--teal);
+}
+@media (min-width: 850px) {
+  .calendar-layout:not(.with-detail) .day-list {
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  }
+  .calendar-layout:not(.with-detail) .day-list :is(h3, .day-empty) {
+    grid-column: 1/-1;
+  }
+}

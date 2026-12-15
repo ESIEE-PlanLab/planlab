@@ -1,35 +1,36 @@
-# PlanLab · Frontend
+# PlanLab · Interface React
 
-Interface React et Vite reliée au backend Spring Boot existant. Le planning utilise React Big Schedule 9.0.3.
+## Développement avec Spring Boot et PostgreSQL
 
-## Démarrage
-
-Avec Node.js 20.19+ ou 22.12+, depuis la racine du dépôt :
+Depuis la racine du dépôt, avec Docker Desktop démarré et le secret de base de données configuré selon le [guide du projet](../README.md), lancez les services.
 
 ```powershell
-cd frontend
+docker compose -f compose.dev.yaml up -d
+```
+
+Ouvrez [PlanLab](http://localhost:8080). Nginx transmet les requêtes vers `/api/tasks` à Spring Boot. Le dossier `frontend/src` est monté dans le conteneur de développement. Si Vite conserve une ancienne version sous Windows, exécutez `docker compose -f compose.dev.yaml restart frontend`, puis rechargez la page.
+
+## Organisation
+
+- `src/App.jsx` charge les tâches du serveur à l’ouverture de la page.
+- `src/pages/Tasks.jsx` permet de rechercher une tâche, de l’ouvrir ou de la supprimer après confirmation.
+- `src/components/TaskForm.jsx` permet de créer et modifier les tâches. L’archivage est irréversible avec cette API.
+- `src/pages/Planning.jsx` affiche React Big Schedule par type de tâche. Les vues semaine et mois permettent le déplacement et le redimensionnement avec confirmation.
+- `src/services/taskService.js` centralise les appels HTTP. Docker définit `VITE_API_URL=/api`.
+- `src/styles/styles.css` contient les styles.
+
+## Données du planning
+
+Chaque tâche dispose d’une seule date de départ et d’une durée estimée facultative. Une tâche sans date reste à planifier, sauf si elle est archivée. La grille arrondit les durées à la journée supérieure et affiche une journée si la durée est inconnue. Déplacer une tâche conserve la durée exacte. Redimensionner la barre enregistre une durée en jours entiers.
+
+L’API actuelle ne fournit ni projets, ni affectations individuelles, ni créneaux multiples. Les anciennes données locales restent dans le navigateur d’origine. L’interface ne les lit plus et ne les transfère pas au serveur.
+
+## Vérifications locales
+
+Depuis le dossier `frontend`, avec Node.js et npm installés, exécutez les commandes suivantes. Les tests simulent les requêtes HTTP.
+
+```powershell
 npm ci
-npm run dev
-```
-
-Ouvrez l’adresse affichée par Vite (par défaut `http://localhost:5173`). Pour tester avec les données du serveur, lancez le backend et PostgreSQL selon [son README](../backend/README.md). Le frontend appelle `http://localhost:8080/api` par défaut. Si l’API utilise une autre adresse, créez `frontend/.env.local`, puis relancez Vite :
-
-```dotenv
-VITE_API_URL=http://localhost:8081/api
-```
-
-Pour un essai autonome, cliquez sur **Mode démo**. Les projets et les tâches d’exemple ainsi que les modifications de démo sont conservés dans un espace de stockage propre à ce mode et n’entraînent aucun appel à l’API.
-
-## Parcours de test
-
-1. Dans **Projets**, créez un projet, puis une tâche de gestion et une tâche expérimentale.
-2. Dans la fiche du projet, choisissez **Voir dans le planning**. Planifiez la tâche expérimentale, saisissez ses dates incluses et, si besoin, les noms des personnes séparés par des virgules.
-3. Ajoutez un second créneau à la même tâche depuis **Planifier un créneau**. Filtrez par projet, personne ou statut et changez de période avec les vues **Semaine**, **Mois** et **Semestre**. Le semestre affiche six colonnes mensuelles.
-4. Ouvrez un créneau pour modifier le statut de la tâche ou ses dates. En semaine et au mois, vous pouvez aussi déplacer ou redimensionner le créneau, puis confirmer ou annuler la modification. Un créneau partagé apparaît sur chaque ligne concernée.
-5. Rechargez la page pour vérifier la conservation des créneaux. En mode démo, rouvrez **Mode démo** après le rechargement.
-
-En mode API, les projets, les tâches et leurs statuts sont enregistrés sur le serveur. Les créneaux et les affectations restent dans le stockage local de l’adresse du frontend et sont associés à l’URL de l’API. Les comptes, droits, dépendances, absences, surcharges et clôtures nécessitent des données et des règles que le backend fourni n’expose pas.
-
-```powershell
+npm test
 npm run build
 ```
