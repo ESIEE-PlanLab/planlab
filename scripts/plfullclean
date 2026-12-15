@@ -4,9 +4,8 @@
 cd "$(dirname "$0")/.." || exit 1   # racine du projet (les scripts sont dans scripts/)
 case "$1" in
   dev)  FILES=(-f compose.dev.yaml) ;;
-  prod) FILES=(-f deploy/compose.yaml -f compose.build.yaml --project-directory .) ;;
+  prod) FILES=(-f compose.prod.yaml) ;;
   *)    echo "Usage : plfullclean <dev|prod>"; exit 1 ;;
 esac
+shift
 docker compose "${FILES[@]}" down -v --remove-orphans
-[ "$(cat .plenv 2>/dev/null)" = "$1" ] && rm -f .plenv
-exit 0

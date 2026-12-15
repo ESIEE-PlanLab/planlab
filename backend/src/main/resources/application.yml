@@ -3,7 +3,7 @@ spring:
     import: optional:configtree:/run/secrets/
 
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/planlab}
+    url: ${DB_URL}
     username: ${DB_USER}
     password: ${db_password}
 

@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Construit les images.   Usage : plbuild <dev|prod> [service...]   (sans service : toutes)
+# Construit les images (sans service : toutes).
+# Usage : plbuild <dev|prod> [service...]
 cd "$(dirname "$0")/.." || exit 1   # racine du projet (les scripts sont dans scripts/)
 case "$1" in
   dev)  FILES=(-f compose.dev.yaml) ;;
-  prod) FILES=(-f deploy/compose.yaml -f compose.build.yaml --project-directory .) ;;
+  prod) FILES=(-f compose.prod.yaml) ;;
   *)    echo "Usage : plbuild <dev|prod> [service...]"; exit 1 ;;
 esac
-docker compose "${FILES[@]}" build "${@:2}"
+shift
+docker compose "${FILES[@]}" build "$@"

@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Arrête l'environnement lancé avec plup.   Usage : pldown [-v]   (-v : supprime aussi les volumes)
+# Arrête un environnement (-v : supprime aussi ses volumes).
+# Usage : pldown <dev|prod> [-v]
 cd "$(dirname "$0")/.." || exit 1   # racine du projet (les scripts sont dans scripts/)
-case "$(cat .plenv 2>/dev/null)" in
+case "$1" in
   dev)  FILES=(-f compose.dev.yaml) ;;
-  prod) FILES=(-f deploy/compose.yaml -f compose.build.yaml --project-directory .) ;;
-  *)    echo "No environment is running."; exit 1 ;;
+  prod) FILES=(-f compose.prod.yaml) ;;
+  *)    echo "Usage : pldown <dev|prod> [-v]"; exit 1 ;;
 esac
-docker compose "${FILES[@]}" down "$@" && rm -f .plenv
+shift
+docker compose "${FILES[@]}" down "$@"

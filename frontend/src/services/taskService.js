@@ -1,4 +1,4 @@
-const base = (import.meta.env.VITE_API_URL || 'http://localhost:8080/api').replace(/\/+$/, '')
+const base = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '')
 
 async function request(path = '', method = 'GET', body) {
   let response
