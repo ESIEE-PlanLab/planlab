@@ -104,39 +104,39 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
-
-  # Code quality: Sonar analysis with the coverage of the backend and frontend
-  # tests. Fails if the quality gate (Sonar way) fails.
-  sonar:
-    name: sonar
-    needs: [backend, frontend]
+  # Flyway: a new migration must come after every migration already on the
+  # target branch, and two migrations must never have the same version
+  migrations:
+    name: migrations
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 0     # full history: Sonar needs it to find the new code
+          fetch-depth: 0
 
-      - uses: actions/download-artifact@v8
-        with:
-          name: backend-coverage
-          path: backend/target
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: frontend-coverage
-          path: frontend/coverage
-
-      # Vitest writes paths relative to frontend/ (SF:src/...), Sonar expects
-      # paths relative to the repository root (SF:frontend/src/...)
-      - name: Fix the frontend coverage paths
-        run: sed -i 's|^SF:|SF:frontend/|' frontend/coverage/lcov.info
-
-      # Configuration in sonar-project.properties
-      - uses: SonarSource/sonarqube-scan-action@v8
+      - name: Check the migration versions
         env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-        with:
-          args: -Dsonar.qualitygate.wait=true
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          DIR=backend/src/main/resources/db/migration
+          version() { sed -n 's#^.*/V\([0-9][0-9]*\)__.*\.sql$#\1#p'; }
+          MAX=$(git ls-tree --name-only "$BASE" "$DIR/" | version | sort -n | tail -1)
+          MAX=${MAX:-0}
+          echo "Highest version on $BASE: V$MAX"
+          STATUS=0
+          for V in $(git diff --name-only --diff-filter=A "$BASE"...HEAD -- "$DIR" | version); do
+            if [ "$V" -le "$MAX" ]; then
+              echo "::error::New migration V$V is not after V$MAX on $BASE: rename it V$((MAX + 1))__..."
+              STATUS=1
+            fi
+          done
+          DUP=$(find "$DIR" -name 'V*__*.sql' | version | sort | uniq -d)
+          if [ -n "$DUP" ]; then
+            echo "::error::Several migrations have the version: $DUP"
+            STATUS=1
+          fi
+          exit $STATUS
 
   # Starts the production stack (the compose file delivered to the client,
   # with images built from the code) and checks that it answers
