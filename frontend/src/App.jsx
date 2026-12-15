@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react'
 import { Header } from './components/Header.jsx'
+import { TeamProvider, PersonalScope } from './components/Team.jsx'
 import { TaskForm } from './components/TaskForm.jsx'
 import { Planning } from './pages/Planning.jsx'
 import { tasksApi, saveTask } from './services/taskService.js'
 
 export default function App() {
+  const [experimental, setExperimental] = useState(false)
+  const [request, setRequest] = useState(null)
   const [tasks, setTasks] = useState([])
   const [modal, setModal] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -25,6 +28,30 @@ export default function App() {
   useEffect(() => {
     reload()
   }, [])
+  useEffect(() => {
+    if (loading || error) return
+    let cancelled = false
+    let busy = false
+    async function refresh() {
+      if (document.hidden || busy) return
+      busy = true
+      try {
+        const next = await tasksApi.list()
+        if (!cancelled) setTasks(next)
+      } catch {
+        // Garder le planning affiché pendant une coupure et réessayer au prochain passage.
+      } finally {
+        busy = false
+      }
+    }
+    const timer = setInterval(refresh, 30000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [loading, error, tasks])
   function openTask(task, date) {
     setModal({ task, date })
   }
@@ -37,10 +64,20 @@ export default function App() {
       task.id ? list.map((t) => (t.id === saved.id ? saved : t)) : [...list, saved],
     )
     setNotice('Tâche enregistrée.')
+    return saved
   }
+  const interventions = tasks.filter((t) => t.experimental)
   return (
-    <>
-      <Header />
+    <TeamProvider tasks={interventions} save={save} notify={setNotice}>
+      <Header
+        experimental={experimental}
+        onChange={(next, task) => {
+          if (task || next !== experimental) {
+            setRequest((prev) => (task ? { task, key: (prev?.key ?? 0) + 1 } : null))
+            setExperimental(next)
+          }
+        }}
+      />
       <main className="workspace calendar-workspace">
         {notice && (
           <div className="notice" role="status">
@@ -61,11 +98,29 @@ export default function App() {
               Réessayer
             </button>
           </div>
+        ) : experimental ? (
+          <>
+            <Planning
+              key={request?.key}
+              initialTask={request?.task}
+              experimental
+              tasks={interventions}
+              openTask={openTask}
+              onSave={save}
+            />
+            {modal && (
+              <TaskForm task={modal.task} date={modal.date} onSave={save} onClose={close} />
+            )}
+          </>
         ) : (
-          <Planning tasks={tasks} openTask={openTask} onSave={save} />
+          <PersonalScope>
+            <Planning tasks={tasks} openTask={openTask} onSave={save} />
+            {modal && (
+              <TaskForm task={modal.task} date={modal.date} onSave={save} onClose={close} />
+            )}
+          </PersonalScope>
         )}
       </main>
-      {modal && <TaskForm task={modal.task} date={modal.date} onSave={save} onClose={close} />}
-    </>
+    </TeamProvider>
   )
 }

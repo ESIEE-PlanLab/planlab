@@ -1,0 +1,120 @@
+import dayjs from 'dayjs'
+import { taskEnd, tasksOnDay } from './tasks.js'
+
+export function periodTasks(tasks, first, last, weekend) {
+  return tasks
+    .filter((task) => {
+      if (!task.scheduledDate || task.scheduledDate > last) return false
+      const start = dayjs(task.scheduledDate < first ? first : task.scheduledDate)
+      const skip = weekend ? 0 : start.day() === 6 ? 2 : start.day() === 0 ? 1 : 0
+      const visible = start.add(skip, 'day').format('YYYY-MM-DD')
+      return visible <= last && visible <= taskEnd(task)
+    })
+    .sort(
+      (a, b) =>
+        a.scheduledDate.localeCompare(b.scheduledDate) || a.name.localeCompare(b.name, 'fr'),
+    )
+}
+
+export function permissions(profile, staff = []) {
+  const admin = profile?.role === 'admin'
+  return {
+    admin,
+    manage: admin || profile?.role === 'manager',
+    progress: admin || (profile?.role === 'technician' && staff.includes(profile.name)),
+  }
+}
+
+export function requestedIn(task, meta, month) {
+  if (task.scheduledDate) return task.scheduledDate.startsWith(month)
+  return (
+    (!meta.from || meta.from.slice(0, 7) <= month) && (!meta.to || meta.to.slice(0, 7) >= month)
+  )
+}
+
+export const formatDay = (date) => dayjs(date).locale('fr').format('D MMM YYYY')
+export const number = (value) =>
+  value == null ? '—' : value.toLocaleString('fr', { maximumFractionDigits: 2 })
+
+export function absent(absences, person, first, last = first) {
+  return absences.some((a) => a.person === person && a.start <= last && a.end >= first)
+}
+
+export function dailyLoad(tasks, date, { people, absences, details }) {
+  const capacity = people.length
+    ? people.filter((name) => !absent(absences, name, date)).length
+    : null
+  let total = 0
+  for (const task of tasksOnDay(tasks, date)) {
+    if (task.status === 'ARCHIVED') continue
+    const days = task.estimatedDurationDays
+    if (days == null) return { total: null, capacity, excess: null }
+    const fraction = Math.min(1, days - dayjs(date).diff(task.scheduledDate, 'day'))
+    const staff = details[task.id]?.staff?.length || 0
+    total += Math.max(staff, task.minStaff) * fraction
+  }
+  total = Math.round(total * 10000) / 10000
+  return {
+    total,
+    capacity,
+    excess: capacity == null ? null : Math.max(0, Math.round((total - capacity) * 10000) / 10000),
+  }
+}
+
+export function impact(tasks, task, next, team) {
+  const updated = tasks.map((t) => (t.id === task.id ? next : t))
+  const dates = new Set()
+  for (const t of [task, next]) {
+    if (!t.scheduledDate) continue
+    const end = taskEnd(t)
+    for (
+      let date = t.scheduledDate;
+      date <= end;
+      date = dayjs(date).add(1, 'day').format('YYYY-MM-DD')
+    )
+      dates.add(date)
+  }
+  return [...dates].sort().map((date) => ({
+    date,
+    before: dailyLoad(tasks, date, team),
+    after: dailyLoad(updated, date, team),
+  }))
+}
+
+export function related(tasks, details, id) {
+  const ids = new Set([id])
+  for (const current of ids) {
+    const previous = details[current]?.previous
+    if (previous) ids.add(previous)
+    for (const task of tasks) if (details[task.id]?.previous === current) ids.add(task.id)
+  }
+  return tasks
+    .filter((t) => ids.has(t.id))
+    .sort((a, b) => (a.scheduledDate || '').localeCompare(b.scheduledDate || ''))
+}
+
+export function conflicts(task, tasks, details) {
+  const meta = details[task.id] || {}
+  const warnings = []
+  if (!task.scheduledDate) return warnings
+  if ((meta.from && task.scheduledDate < meta.from) || (meta.to && task.scheduledDate > meta.to))
+    warnings.push('Date de début hors de la fenêtre souhaitée.')
+  for (const other of tasks) {
+    if (!other.scheduledDate) continue
+    if (other.id === meta.previous && taskEnd(other) >= task.scheduledDate)
+      warnings.push('À prévoir après « ' + other.name + ' ».')
+    if (details[other.id]?.previous === task.id && taskEnd(task) >= other.scheduledDate)
+      warnings.push('À terminer avant « ' + other.name + ' ».')
+  }
+  return warnings
+}
+
+export function wouldCycle(details, id, previous) {
+  const visited = new Set([id])
+  while (previous) {
+    if (visited.has(previous)) return true
+    visited.add(previous)
+    previous = details[previous]?.previous
+  }
+  return false
+}

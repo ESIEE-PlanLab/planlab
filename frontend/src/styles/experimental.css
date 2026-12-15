@@ -1,0 +1,230 @@
+.exp-tools,
+.exp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.exp-tools {
+  margin-bottom: 16px;
+}
+
+.exp-tools .button,
+.exp-actions .button {
+  font-size: 12px;
+  padding: 6px 10px;
+  min-height: 32px;
+  white-space: normal;
+}
+.exp-actions:empty {
+  display: none;
+}
+.exp-actions p {
+  flex-basis: 100%;
+  font-size: 13px;
+}
+.exp-actions .exp-danger,
+.button.exp-danger {
+  color: #9c1c2e;
+}
+.exp-actions small,
+.exp-ok,
+.exp-warning {
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 13px;
+}
+.exp-ok {
+  color: var(--teal);
+  background: var(--mint);
+}
+.exp-warning,
+.status-REFUSED {
+  color: #9c1c2e;
+  background: #fff0f1;
+}
+.status-RUNNING {
+  color: #473391;
+  background: #ede8ff;
+}
+.exp-overload {
+  font-size: 11px;
+  color: #a41632;
+  display: block;
+  font-weight: 600;
+}
+.month-grid td[data-overload='true'],
+.week-day[data-overload='true'],
+.semester-week[data-overload='true'] {
+  background: #fff0f1;
+  color: #9c1c2e;
+}
+.semester-week[data-overload='true'] b {
+  color: #9c1c2e;
+}
+.exp-item,
+.exp-impact {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 9px;
+  background: #f5f7fa;
+  overflow-wrap: anywhere;
+}
+.exp-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto repeat(7, auto);
+  grid-auto-flow: column;
+  gap: 4px;
+}
+.exp-links .exp-actions {
+  grid-column: span 2;
+  justify-content: space-between;
+}
+.exp-link-day {
+  background: #f5f7fa;
+  padding: 5px;
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  border-radius: 5px;
+  font-size: 12px;
+}
+.exp-link-day button {
+  border: 0;
+  border-radius: 4px;
+  font-size: 12px;
+  padding: 4px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.exp-link-day button[aria-pressed='true'] {
+  outline: 2px solid var(--teal);
+}
+.exp-link {
+  color: var(--teal);
+  background: none;
+  border: 0;
+  text-align: left;
+  padding: 0;
+}
+.exp-link:hover {
+  text-decoration: underline;
+}
+.dialog-body label.exp-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.dialog-body .exp-check input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--teal);
+}
+.exp-move {
+  background: white;
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.exp-move label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+.exp-move input {
+  min-width: 0;
+  width: 100%;
+}
+.exp-move small,
+.exp-move p {
+  color: var(--muted);
+}
+.exp-move .exp-warning,
+.exp-move [role='alert'] {
+  color: #9c1c2e;
+}
+.exp-impact {
+  gap: 3px;
+}
+.exp-impact small {
+  color: var(--teal);
+}
+.exp-move .exp-actions {
+  justify-content: flex-end;
+}
+[data-linked='false'] {
+  opacity: 0.48;
+}
+[data-linked='true'] {
+  box-shadow: inset 0 0 0 1px var(--teal);
+}
+.exp-tools label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.exp-tools select {
+  padding: 6px 30px 6px 10px;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+@media (min-width: 1151px) {
+  .calendar-filters.exp-filters {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) auto auto;
+  }
+}
+.task-summary .task-hero h2 {
+  font-size: 17px;
+}
+.task-summary .task-hero > span::first-letter {
+  text-transform: uppercase;
+}
+.task-summary .task-hero .count {
+  display: inline-flex;
+  color: var(--teal);
+  margin-left: 4px;
+}
+.summary-entry {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.summary-open {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 12px;
+  border: 0;
+  text-align: left;
+  background: white;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.summary-open:hover {
+  background: #f1faf7;
+}
+.summary-entry .exp-actions {
+  padding: 0 10px 10px;
+}
+.summary-entry .button {
+  padding: 5px 8px;
+}
+.summary-entry .status {
+  border-radius: 5px;
+  padding: 3px 6px;
+}
+.summary-entry .day-entry-title {
+  font-size: 15px;
+}
