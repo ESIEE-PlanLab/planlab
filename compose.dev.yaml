@@ -44,10 +44,10 @@ services:
       db:
         condition: service_healthy
     environment:
-      DB_URL: jdbc:postgresql://db:5432/planlab
-      DB_USER: planlab
-      SPRING_DATASOURCE_PASSWORD: planlab
       SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:postgresql://db:5432/planlab
+      DB_USER: postgres
+      DB_PASSWORD: planlabdev
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1" ]
       interval: 10s
@@ -68,8 +68,7 @@ services:
       - pgdata:/var/lib/postgresql
     environment:
       POSTGRES_DB: planlab
-      POSTGRES_USER: planlab
-      POSTGRES_PASSWORD: planlab
+      POSTGRES_PASSWORD: planlabdev
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d planlab"]
       interval: 5s

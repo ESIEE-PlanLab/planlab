@@ -25,7 +25,7 @@ services:
         condition: service_healthy
     environment:
       DB_URL: jdbc:postgresql://db:5432/planlab
-      DB_USER: planlab
+      DB_USER: postgres
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1" ]
       interval: 10s
@@ -46,7 +46,6 @@ services:
       - pgdata:/var/lib/postgresql
     environment:
       POSTGRES_DB: planlab
-      POSTGRES_USER: planlab
       POSTGRES_PASSWORD_FILE: /run/secrets/db_password
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d planlab"]
