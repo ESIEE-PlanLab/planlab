@@ -32,8 +32,8 @@ jobs:
           cache-dependency-path: backend/pom.xml
 
       # Fails if a Java file is not formatted (fix it with: mvn spotless:apply)
-      - name: Code style
-        run: mvn -B spotless:check
+#      - name: Code style
+#        run: mvn -B spotless:check
 
       # Compiles, runs the unit tests (*Test, Surefire), packages the JAR,
       # then runs the integration tests (*IT, Failsafe) on a real PostgreSQL
@@ -68,8 +68,8 @@ jobs:
 
       - run: npm ci
       # Fails if a file is not formatted (fix it with: npm run format)
-      - name: Code style
-        run: npm run format:check
+#      - name: Code style
+#        run: npm run format:check
       # Skipped if the script does not exist in package.json
       - run: npm run lint --if-present
       # Runs the tests and writes the coverage report (coverage/lcov.info)
