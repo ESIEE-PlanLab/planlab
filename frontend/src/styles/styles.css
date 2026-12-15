@@ -304,6 +304,16 @@ select {
   color: #9c1c2e;
   background: #fff0f1;
 }
+/* Statuts d'un projet (ARCHIVED est partagé avec les tâches, plus bas) */
+.status-ACTIVE {
+  color: var(--teal);
+  background: var(--mint);
+}
+.status-PAUSED {
+  color: #8b460d;
+  background: #fff0d8;
+}
+.status-CLOSED,
 .status-TODO,
 .status-ARCHIVED {
   background: #e8edf2;

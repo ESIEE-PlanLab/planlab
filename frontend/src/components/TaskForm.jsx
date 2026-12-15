@@ -1,13 +1,31 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Dialog } from './Dialog.jsx'
+import { TASK_PROJECT_REQUIRED } from '../services/project/project.constants.ts'
+import { projectService } from '../services/project/project.service.ts'
 import { STATUSES, PLANNING_STATUSES, displayStatus } from '../tasks.js'
 
 export function TaskForm({ task, date, onSave, onClose }) {
   const locked = task.status === 'ARCHIVED'
   const [experimental, setExperimental] = useState(!!task.experimental)
+  // null tant que la liste des projets n'est pas chargée
+  const [projects, setProjects] = useState(null)
+
+  useEffect(() => {
+    projectService
+      .getAll()
+      .then(setProjects)
+      .catch(() => setProjects([]))
+  }, [])
+
+  // Projets proposés : les projets actifs (CDCF UC21), plus le projet actuel de la tâche
+  const choices = (projects ?? []).filter(
+    (project) => project.status === 'ACTIVE' || project.id === task.projectId,
+  )
+
   function submit(values) {
     const name = values.name.trim()
     if (!name) throw new Error('Saisissez un nom.')
+    if (!values.projectId) throw new Error(TASK_PROJECT_REQUIRED)
     const fields = {
       name,
       description: values.description || null,
@@ -16,6 +34,7 @@ export function TaskForm({ task, date, onSave, onClose }) {
       estimatedDurationDays: values.duration ? Number(values.duration) : null,
       minStaff: Number(values.staff),
       status: values.status,
+      projectId: Number(values.projectId),
     }
     if (fields.estimatedDurationDays === 0) throw new Error('La durée doit être positive.')
     if (
@@ -36,6 +55,22 @@ export function TaskForm({ task, date, onSave, onClose }) {
       <label>
         Nom de la tâche{!locked && ' *'}
         <input name="name" disabled={locked} required maxLength={255} defaultValue={task.name} />
+      </label>
+      <label>
+        Projet{!locked && ' *'}
+        {projects === null ? (
+          <small>Chargement des projets…</small>
+        ) : (
+          // Affiché seulement une fois les projets chargés : defaultValue n'est lu qu'au premier affichage
+          <select name="projectId" disabled={locked} defaultValue={task.projectId ?? ''}>
+            <option value="">Choisir un projet</option>
+            {choices.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </select>
+        )}
       </label>
       <label>
         Description
