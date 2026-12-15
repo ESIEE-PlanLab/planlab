@@ -1,6 +1,7 @@
 package com.planlab.task;
 
 import java.time.LocalDate;
+import java.util.List;
 
 /** Task as sent by the API. Decouples the JSON format from the JPA entity. */
 public record TaskResponse(
@@ -8,20 +9,30 @@ public record TaskResponse(
         String name,
         String description,
         boolean experimental,
+        String activityType,
         Double estimatedDurationDays,
         LocalDate scheduledDate,
+        boolean dateFlexible,
+        LocalDate latestDate,
         Task.Status status,
-        int minStaff) {
+        int minStaff,
+        List<LinkResponse> links) {
 
-    static TaskResponse from(Task task) {
+    static TaskResponse from(Task task, List<TaskLink> links) {
         return new TaskResponse(
                 task.getId(),
                 task.getName(),
                 task.getDescription(),
                 task.isExperimental(),
+                task.getActivityType(),
                 task.getEstimatedDurationDays(),
                 task.getScheduledDate(),
+                task.isDateFlexible(),
+                task.getLatestDate(),
                 task.getStatus(),
-                task.getMinStaff());
+                task.getMinStaff(),
+                links.stream()
+                        .map(link -> LinkResponse.from(link, task.getId()))
+                        .toList());
     }
 }

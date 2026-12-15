@@ -19,6 +19,9 @@ public class Task {
     public enum Status {
         CREATED,
         VALIDATED,
+        REFUSED,
+        CANCELLED,
+        IN_PROGRESS,
         DONE,
         ARCHIVED
     }
@@ -36,11 +39,20 @@ public class Task {
     @Column(name = "is_experimental", nullable = false)
     private boolean experimental;
 
+    @Column(name = "activity_type", length = 32)
+    private String activityType;
+
     @Column(name = "estimated_duration_days")
     private Double estimatedDurationDays;
 
     @Column(name = "scheduled_date")
     private LocalDate scheduledDate;
+
+    @Column(name = "is_date_flexible", nullable = false)
+    private boolean dateFlexible;
+
+    @Column(name = "latest_date")
+    private LocalDate latestDate;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 20)
@@ -77,6 +89,14 @@ public class Task {
         this.experimental = experimental;
     }
 
+    public String getActivityType() {
+        return activityType;
+    }
+
+    public void setActivityType(String activityType) {
+        this.activityType = activityType;
+    }
+
     public Double getEstimatedDurationDays() {
         return estimatedDurationDays;
     }
@@ -91,6 +111,22 @@ public class Task {
 
     public void setScheduledDate(LocalDate scheduledDate) {
         this.scheduledDate = scheduledDate;
+    }
+
+    public boolean isDateFlexible() {
+        return dateFlexible;
+    }
+
+    public void setDateFlexible(boolean dateFlexible) {
+        this.dateFlexible = dateFlexible;
+    }
+
+    public LocalDate getLatestDate() {
+        return latestDate;
+    }
+
+    public void setLatestDate(LocalDate latestDate) {
+        this.latestDate = latestDate;
     }
 
     public Status getStatus() {
