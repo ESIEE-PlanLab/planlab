@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{baseUrl}}/tasks"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Essai de compression béton",
+      "description": "Écrasement des éprouvettes à 28 jours.",
+      "experimental": true,
+      "estimatedDurationDays": 1.5,
+      "scheduledDate": "2027-01-15",
+      "minStaff": 2
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.collectionVariables.set("taskId", pm.response.json().id);
+    language: text/javascript
+settings: {}
+order: 3000

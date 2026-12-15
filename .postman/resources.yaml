@@ -1,0 +1,5 @@
+workspace:
+  id: 0805a084-5e50-4a90-8733-11cf7f4dfe8d
+cloudResources:
+  collections:
+    ../postman/collections/PlanLab API: 21112472-e59ea0bc-ceff-4ff0-a00a-faa5ac9b81a9

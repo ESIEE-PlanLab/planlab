@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/tasks/{{taskId}}/status"
+method: PATCH
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "status": "VALIDATED"
+    }
+settings: {}
+order: 5000

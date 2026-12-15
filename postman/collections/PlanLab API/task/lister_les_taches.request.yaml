@@ -1,0 +1,5 @@
+$kind: http-request
+url: "{{baseUrl}}/tasks"
+method: GET
+settings: {}
+order: 1000
