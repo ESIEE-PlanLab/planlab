@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# Relance un service de l'environnement lancé avec plup.   Usage : plrestart <service>
+# Relance un service d'un environnement.
+# Usage : plrestart <dev|prod> <service>
 cd "$(dirname "$0")/.." || exit 1   # racine du projet (les scripts sont dans scripts/)
-case "$(cat .plenv 2>/dev/null)" in
+case "$1" in
   dev)  FILES=(-f compose.dev.yaml) ;;
-  prod) FILES=(-f deploy/compose.yaml -f compose.build.yaml --project-directory .) ;;
-  *)    echo "No environment is running."; exit 1 ;;
+  prod) FILES=(-f compose.prod.yaml) ;;
+  *)    echo "Usage : plrestart <dev|prod> <service>"; exit 1 ;;
 esac
-[ -n "$1" ] || { echo "Usage : plrestart <service>"; exit 1; }
+shift
+[ -n "$1" ] || { echo "Usage : plrestart <dev|prod> <service>"; exit 1; }
 docker compose "${FILES[@]}" restart "$@"

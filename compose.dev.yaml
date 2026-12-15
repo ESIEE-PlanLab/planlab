@@ -1,8 +1,8 @@
-name: planlab_dev
+name: planlab-dev
 
 services:
   proxy:
-    container_name: planlab-proxy
+    container_name: planlab-dev-proxy
     image: nginx:stable-alpine
     ports:
       - 8080:80
@@ -17,7 +17,7 @@ services:
         condition: service_healthy
 
   frontend:
-    container_name: planlab-front
+    container_name: planlab-dev-frontend
     build:
       context: ./frontend
       target: dev
@@ -26,11 +26,9 @@ services:
     volumes:
       - ./frontend/src:/app/src
       - ./frontend/index.html:/app/index.html:ro
-    environment:
-      VITE_API_URL: /api
 
   backend:
-    container_name: planlab-back
+    container_name: planlab-dev-backend
     build:
       context: ./backend
       target: dev
@@ -47,18 +45,18 @@ services:
       SPRING_PROFILES_ACTIVE: dev
       DB_URL: jdbc:postgresql://db:5432/planlab
       DB_USER: postgres
-      DB_PASSWORD: planlabdev
     healthcheck:
       test: [ "CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1" ]
       interval: 10s
       timeout: 3s
       retries: 5
       start_period: 120s
+    secrets:
+      - db_password
 
   db:
-    container_name: planlab-db
+    container_name: planlab-dev-db
     image: postgres:19-alpine
-    restart: always
     shm_size: 128mb
     networks:
       - datanet
@@ -68,12 +66,14 @@ services:
       - pgdata:/var/lib/postgresql
     environment:
       POSTGRES_DB: planlab
-      POSTGRES_PASSWORD: planlabdev
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d planlab"]
       interval: 5s
       timeout: 5s
       retries: 10
+    secrets:
+      - db_password
 
 volumes:
   pgdata:
@@ -85,3 +85,6 @@ networks:
   datanet:
     driver: bridge
 
+secrets:
+  db_password:
+    file: ./db_password.local.txt

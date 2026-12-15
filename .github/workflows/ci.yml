@@ -32,8 +32,8 @@ jobs:
           cache-dependency-path: backend/pom.xml
 
       # Fails if a Java file is not formatted (fix it with: mvn spotless:apply)
-#      - name: Code style
-#        run: mvn -B spotless:check
+      # - name: Code style
+      #   run: mvn -B spotless:check
 
       # Compiles, runs the unit tests (*Test, Surefire), packages the JAR,
       # then runs the integration tests (*IT, Failsafe) on a real PostgreSQL
@@ -68,8 +68,8 @@ jobs:
 
       - run: npm ci
       # Fails if a file is not formatted (fix it with: npm run format)
-#      - name: Code style
-#        run: npm run format:check
+      # - name: Code style
+      #   run: npm run format:check
       # Skipped if the script does not exist in package.json
       - run: npm run lint --if-present
       # Runs the tests and writes the coverage report (coverage/lcov.info)
@@ -145,44 +145,41 @@ jobs:
     needs: [backend, frontend, docker]
     runs-on: ubuntu-latest
     env:
-      # Same files as "plup prod"; used by every "docker compose" command
-      COMPOSE_FILE: deploy/compose.yaml:compose.build.yaml
+      # Same file as "plup prod"; used by every "docker compose" command
+      COMPOSE_FILE: compose.prod.yaml
     steps:
       - uses: actions/checkout@v6
-
-      - name: Create a database password
-        run: mkdir -p secrets && openssl rand -hex 16 > secrets/db_password.txt
 
       # --wait: returns once every service is running and healthy
       # (db ready, then backend started with the migrations applied, then frontend)
       - name: Start the production stack
-        run: docker compose --project-directory . up -d --build --wait --wait-timeout 300
+        run: docker compose up -d --build --wait --wait-timeout 300
 
       - name: Frontend served by Nginx
         run: |
-          curl -fsS -o index.html http://localhost:8080/
+          curl -fsS -o index.html http://localhost:8081/
           grep -qi '<html' index.html
 
       # Any route under /api must get an answer from Spring (JSON), not from Nginx
       # (502/504 error page, or index.html if /api is not forwarded)
       - name: /api forwarded to the backend
         run: |
-          read -r CODE TYPE < <(curl -s -o /dev/null -w '%{http_code} %{content_type}\n' http://localhost:8080/api/)
+          read -r CODE TYPE < <(curl -s -o /dev/null -w '%{http_code} %{content_type}\n' http://localhost:8081/api/)
           echo "HTTP $CODE, $TYPE"
           if [[ "$CODE" == 5* ]]; then echo "Server error"; exit 1; fi
           if [[ "$TYPE" != *json* ]]; then echo "The answer does not come from the backend"; exit 1; fi
 
       - name: Database migrated by Flyway
         run: |
-          COUNT=$(docker compose --project-directory . exec -T db \
+          COUNT=$(docker compose exec -T db \
             psql -U postgres -d planlab -tAc "SELECT count(*) FROM flyway_schema_history WHERE success")
           echo "Applied migrations: $COUNT"
           [ "$COUNT" -gt 0 ]
 
       - name: Logs of the services
         if: failure()
-        run: docker compose --project-directory . logs
+        run: docker compose logs
 
       - name: Stop the stack
         if: always()
-        run: docker compose --project-directory . down -v
+        run: docker compose down -v

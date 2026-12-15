@@ -1,0 +1,31 @@
+name: planlab-prod
+
+include:
+  - deploy/compose.yaml
+
+services:
+  frontend:
+    container_name: planlab-prod-frontend
+    image: planlab-frontend:local
+    build:
+      context: ./frontend
+      target: prod
+    restart: "no"
+    ports: !override
+      - ${PLANLAB_PORT:-8081}:80
+
+  backend:
+    container_name: planlab-prod-backend
+    image: planlab-backend:local
+    build:
+      context: ./backend
+      target: prod
+    restart: "no"
+
+  db:
+    container_name: planlab-prod-db
+    restart: "no"
+
+secrets:
+  db_password:
+    file: ./db_password.local.txt
