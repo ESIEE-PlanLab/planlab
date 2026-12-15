@@ -3,8 +3,8 @@ CREATE TABLE project
   id                      BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   name                    VARCHAR(255) NOT NULL,
   description             TEXT,
-  status                  VARCHAR(20)  NOT NULL DEFAULT 'CREATED'
-    CHECK (status IN ('CREATED', 'ACTIVE', 'PAUSED', 'ARCHIVED', 'CLOSED')),
+  status                  VARCHAR(20)  NOT NULL DEFAULT 'ACTIVE'
+    CHECK (status IN ('ACTIVE', 'PAUSED', 'ARCHIVED', 'CLOSED')),
   started_date            DATE         NOT NULL,
   estimated_duration_days FLOAT CHECK (estimated_duration_days > 0)
 );

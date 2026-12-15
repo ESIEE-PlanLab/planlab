@@ -1,5 +1,6 @@
 package com.planlab.task;
 
+import com.planlab.project.ProjectService;
 import java.util.List;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -10,15 +11,18 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * Rule: an ARCHIVED task can no longer be changed (neither its data nor its status).
  * It can still be deleted.
+ * Rule: the project of a task, if given, must exist (ProjectNotFoundException, 404).
  */
 @Service
 @Transactional(readOnly = true)
 public class TaskService {
 
     private final TaskRepository tasks;
+    private final ProjectService projects;
 
-    TaskService(TaskRepository tasks) {
+    TaskService(TaskRepository tasks, ProjectService projects) {
         this.tasks = tasks;
+        this.projects = projects;
     }
 
     public List<TaskResponse> findAll() {
@@ -67,7 +71,10 @@ public class TaskService {
         return task;
     }
 
-    private static void apply(TaskRequest request, Task task) {
+    private void apply(TaskRequest request, Task task) {
+        if (request.projectId() != null) {
+            projects.checkExists(request.projectId());
+        }
         task.setName(request.name());
         task.setDescription(request.description());
         task.setExperimental(request.experimental());
@@ -75,5 +82,6 @@ public class TaskService {
         task.setScheduledDate(request.scheduledDate());
         task.setStatus(request.status() != null ? request.status() : Task.Status.CREATED);
         task.setMinStaff(request.minStaff() != null ? request.minStaff() : 1);
+        task.setProjectId(request.projectId());
     }
 }

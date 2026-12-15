@@ -3,11 +3,14 @@ package com.planlab.task;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.planlab.project.ProjectNotFoundException;
+import com.planlab.project.ProjectService;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,19 +22,21 @@ import org.junit.jupiter.api.Test;
 class TaskServiceTest {
 
     private TaskRepository tasks;
+    private ProjectService projects;
     private TaskService service;
 
     @BeforeEach
     void setUp() {
         tasks = mock(TaskRepository.class);
-        service = new TaskService(tasks);
+        projects = mock(ProjectService.class);
+        service = new TaskService(tasks, projects);
     }
 
     @Test
     void appliesTheDefaultValuesOnCreation() {
         when(tasks.save(any(Task.class))).thenAnswer(call -> call.getArgument(0));
 
-        TaskResponse created = service.create(new TaskRequest("Task", null, false, null, null, null, null));
+        TaskResponse created = service.create(new TaskRequest("Task", null, false, null, null, null, null, null));
 
         assertThat(created.status()).isEqualTo(Task.Status.CREATED);
         assertThat(created.minStaff()).isEqualTo(1);
@@ -53,7 +58,8 @@ class TaskServiceTest {
 
         assertThatThrownBy(() -> service.changeStatus(1L, Task.Status.CREATED))
                 .isInstanceOf(TaskArchivedException.class);
-        assertThatThrownBy(() -> service.update(1L, new TaskRequest("New name", null, false, null, null, null, null)))
+        assertThatThrownBy(() ->
+                        service.update(1L, new TaskRequest("New name", null, false, null, null, null, null, null)))
                 .isInstanceOf(TaskArchivedException.class);
     }
 
@@ -64,6 +70,15 @@ class TaskServiceTest {
         assertThatThrownBy(() -> service.get(42L)).isInstanceOf(TaskNotFoundException.class);
         assertThatThrownBy(() -> service.delete(42L)).isInstanceOf(TaskNotFoundException.class);
         verify(tasks, never()).delete(any(Task.class));
+    }
+
+    @Test
+    void refusesAnUnknownProject() {
+        doThrow(new ProjectNotFoundException(99L)).when(projects).checkExists(99L);
+
+        assertThatThrownBy(() -> service.create(new TaskRequest("Task", null, false, null, null, null, null, 99L)))
+                .isInstanceOf(ProjectNotFoundException.class);
+        verify(tasks, never()).save(any(Task.class));
     }
 
     private static Task task(Task.Status status) {

@@ -12,7 +12,7 @@ VALUES
    'PAUSED', CURRENT_DATE - 90, 90),
   ('Liants géopolymères',
    'Formulation et premiers essais mécaniques de liants géopolymères.',
-   'CREATED', CURRENT_DATE + 14, 60),
+   'ACTIVE', CURRENT_DATE + 14, 60),
   ('Porosité des enduits',
    'Mesure de la porosité et de la perméabilité d''enduits de façade.',
    'CLOSED', CURRENT_DATE - 200, 45),

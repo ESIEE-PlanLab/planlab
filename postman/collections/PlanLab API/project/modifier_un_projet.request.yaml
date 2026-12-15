@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/projects/{{projectId}}"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Bétons recyclés (modifié)",
+      "description": "Résistance de bétons à granulats recyclés.",
+      "status": "ACTIVE",
+      "startedDate": "2027-01-04",
+      "estimatedDurationDays": 120
+    }
+settings: {}
+order: 4000
