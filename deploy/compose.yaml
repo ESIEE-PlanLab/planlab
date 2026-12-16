@@ -2,7 +2,7 @@ name: planlab
 
 services:
   frontend:
-    container_name: planlab-front
+    container_name: planlab-frontend
     image: ghcr.io/esiee-planlab/planlab-frontend:${PLANLAB_VERSION:-latest}
     restart: unless-stopped
     ports:
@@ -14,7 +14,7 @@ services:
         condition: service_healthy
 
   backend:
-    container_name: planlab-back
+    container_name: planlab-backend
     image: ghcr.io/esiee-planlab/planlab-backend:${PLANLAB_VERSION:-latest}
     restart: unless-stopped
     networks:

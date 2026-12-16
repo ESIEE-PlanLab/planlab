@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Lance un environnement.   Usage : plup <dev|prod> [--build]
+# Lance un environnement (dev sur localhost:8080, prod sur localhost:8081).
+# Usage : plup <dev|prod> [--build]
 cd "$(dirname "$0")/.." || exit 1   # racine du projet (les scripts sont dans scripts/)
 case "$1" in
   dev)  FILES=(-f compose.dev.yaml) ;;
-  prod) FILES=(-f deploy/compose.yaml -f compose.build.yaml --project-directory .) ;;
+  prod) FILES=(-f compose.prod.yaml) ;;
   *)    echo "Usage : plup <dev|prod> [--build]"; exit 1 ;;
 esac
-echo "$1" > .plenv   # mémorise l'environnement lancé, pour les autres scripts
-docker compose "${FILES[@]}" up -d "${@:2}"
+shift
+docker compose "${FILES[@]}" up -d "$@"

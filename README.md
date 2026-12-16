@@ -9,15 +9,6 @@ This project is an university project for EMGCU laboratory.
 - Docker
 - Docker compose
 
-### Secrets
-
-You have to provide a password for the database. To do that, create a file called `db_password.txt` inside the directory `secrets` at the project root. If the directory does not exists, make it.
-
-```shell
-mkdir secrets
-echo your_password > secrets/db_password.txt
-```
-
 ### Scripts
 
 The `scripts` directory contains shortcuts for the Docker commands. They work from any directory.
@@ -54,20 +45,20 @@ Check with `type plup`.
 
 | Command | Description | Docker equivalent |
 |---|---|---|
-| `plup <dev\|prod> [--build]` | Start an environment | `docker compose <files> up -d [--build]` |
-| `plbuild <dev\|prod> [service...]` | Build the images | `docker compose <files> build [service...]` |
-| `pldown [-v]` | Stop the running environment (`-v` also removes the volumes) | `docker compose <files> down [-v]` |
-| `plrestart <service>` | Restart a service of the running environment | `docker compose <files> restart <service>` |
-| `pllogs [service]` | Follow the logs of the running environment | `docker compose <files> logs -f --tail=100 [service]` |
-| `plclean <dev\|prod>` | Delete the database data | `docker compose <files> down` then `docker volume rm <project>_pgdata` |
-| `plfullclean <dev\|prod>` | Delete all the volumes | `docker compose <files> down -v --remove-orphans` |
-| `plexec <service> [command]` | Open a shell (or run a command) in a service of the running environment | `docker compose <files> exec <service> [command]` |
+| `plup <env> [--build]` | Start an environment | `docker compose <file> up -d [--build]` |
+| `plbuild <env> [service...]` | Build the images | `docker compose <file> build [service...]` |
+| `pldown <env> [-v]` | Stop an environment (`-v` also removes its volumes) | `docker compose <file> down [-v]` |
+| `plrestart <env> <service>` | Restart a service | `docker compose <file> restart <service>` |
+| `pllogs <env> [service]` | Follow the logs | `docker compose <file> logs -f --tail=100 [service]` |
+| `plclean <env>` | Delete the database data | `docker compose <file> down` then `docker volume rm <project>_pgdata` |
+| `plfullclean <env>` | Delete all the volumes | `docker compose <file> down -v --remove-orphans` |
+| `plexec <env> <service> [command]` | Open a shell (or run a command) in a service | `docker compose <file> exec <service> [command]` |
 
-`<files>` depends on the environment:
+`<env>` is `dev` or `prod`, and `<file>` is `-f compose.dev.yaml` or `-f compose.prod.yaml`.
 
-- `dev`: `-f compose.dev.yaml`
-- `prod`: `-f deploy/compose.yaml -f compose.build.yaml --project-directory .`
+Both environments can run at the same time:
 
-`plup` remembers the started environment in a `.plenv` file, used by `pldown`, `plrestart`, `pllogs` and `plexec`.
-
-Once started, the app is available at `localhost:8080`.
+| Environment | File | App | Containers |
+|---|---|---|---|
+| `dev` | `compose.dev.yaml` | `localhost:8080` | `planlab-dev-*` |
+| `prod` | `compose.prod.yaml` | `localhost:8081` | `planlab-prod-*` |

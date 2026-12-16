@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/projects"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Bétons recyclés",
+      "description": "Résistance de bétons à granulats recyclés.",
+      "startedDate": "2027-01-04",
+      "estimatedDurationDays": 90
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.collectionVariables.set("projectId", pm.response.json().id);
+    language: text/javascript
+settings: {}
+order: 3000

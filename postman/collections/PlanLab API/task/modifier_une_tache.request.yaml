@@ -12,7 +12,8 @@ body:
       "experimental": true,
       "estimatedDurationDays": 1.5,
       "scheduledDate": "2027-01-15",
-      "minStaff": 2
+      "minStaff": 2,
+      "projectId": {{projectId}}
     }
 settings: {}
 order: 4000

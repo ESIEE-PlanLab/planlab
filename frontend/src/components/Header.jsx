@@ -4,7 +4,7 @@ import { Dialog } from './Dialog.jsx'
 import { useTeam } from './Team.jsx'
 import { formatDay } from '../experimental.js'
 import logo from '../assets/emgcu.png'
-export function Header({ experimental, onChange }) {
+export function Header({ page, onNavigate, experimental, onChange }) {
   const team = useTeam()
   const [showNotifications, setShowNotifications] = useState(false)
   const events = team.manage ? team.data.events : []
@@ -42,15 +42,25 @@ export function Header({ experimental, onChange }) {
           </span>
           <nav aria-label="Navigation principale">
             <button
-              aria-current={!experimental ? 'page' : undefined}
+              aria-current={page === 'planning' && !experimental ? 'page' : undefined}
               onClick={() => navigate(false)}
             >
               Planning personnel
             </button>
-            <button aria-current={experimental ? 'page' : undefined} onClick={() => navigate(true)}>
+            <button
+              aria-current={page === 'planning' && experimental ? 'page' : undefined}
+              onClick={() => navigate(true)}
+            >
               Planning expérimental
             </button>
-            <button disabled title="Module indisponible">
+            <button
+              aria-current={page !== 'planning' ? 'page' : undefined}
+              onClick={() => {
+                team.close()
+                setShowNotifications(false)
+                onNavigate('projects')
+              }}
+            >
               Projets
             </button>
           </nav>

@@ -1,7 +1,9 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Dialog } from './Dialog.jsx'
 import { useTeam } from './Team.jsx'
 import { conflicts, wouldCycle } from '../experimental.js'
+import { TASK_PROJECT_REQUIRED } from '../services/project/project.constants.ts'
+import { projectService } from '../services/project/project.service.ts'
 import { STATUSES, PLANNING_STATUSES, displayStatus } from '../tasks.js'
 
 export function TaskForm({ task, date, onSave, onClose }) {
@@ -13,21 +15,39 @@ export function TaskForm({ task, date, onSave, onClose }) {
   const [floating, setFloating] = useState(false)
   const [from, setFrom] = useState(planned)
   const [to, setTo] = useState(planned)
+  // null tant que la liste des projets n'est pas chargée
+  const [projects, setProjects] = useState(null)
+
+  useEffect(() => {
+    projectService
+      .getAll()
+      .then(setProjects)
+      .catch(() => setProjects([]))
+  }, [])
+
+  // Projets proposés : les projets actifs, plus le projet actuel de la tâche
+  const choices = (projects ?? []).filter(
+    (project) => project.status === 'ACTIVE' || project.id === task.projectId,
+  )
+
   async function submit(values) {
     const name = values.name.trim()
     if (!name) throw new Error('Saisissez un nom.')
+    if (!values.projectId) throw new Error(TASK_PROJECT_REQUIRED)
     const fields = {
       name,
-      description: values.description || null,
+      description: values.description.trim(),
+      activityType: values.activityType.trim(),
       experimental: !!team || values.type === 'experimental',
       scheduledDate: values.date || null,
       estimatedDurationDays: values.duration ? Number(values.duration) : null,
       minStaff: Number(values.staff),
       status: floating ? 'CREATED' : values.status,
+      projectId: Number(values.projectId),
     }
     if (fields.estimatedDurationDays === 0) throw new Error('La durée doit être positive.')
     const params = team && {
-      project: values.project.trim(),
+      project: choices.find((p) => p.id === fields.projectId)?.name ?? '',
       equipment: values.equipment,
       previous: Number(values.previous) || null,
       from: values.from,
@@ -79,8 +99,39 @@ export function TaskForm({ task, date, onSave, onClose }) {
         <input name="name" disabled={locked} required maxLength={255} defaultValue={task.name} />
       </label>
       <label>
-        Description
-        <textarea name="description" disabled={locked} defaultValue={task.description ?? ''} />
+        Projet{!locked && ' *'}
+        {projects === null ? (
+          <small>Chargement des projets…</small>
+        ) : (
+          // Affiché seulement une fois les projets chargés : defaultValue n'est lu qu'au premier affichage
+          <select name="projectId" disabled={locked} defaultValue={task.projectId ?? ''}>
+            <option value="">Choisir un projet</option>
+            {choices.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </label>
+      <label>
+        Type d’activité{!locked && ' *'}
+        <input
+          name="activityType"
+          disabled={locked}
+          required
+          maxLength={32}
+          defaultValue={task.activityType ?? ''}
+        />
+      </label>
+      <label>
+        Description{!locked && ' *'}
+        <textarea
+          required
+          name="description"
+          disabled={locked}
+          defaultValue={task.description ?? ''}
+        />
       </label>
       <div className="date-fields">
         <label>
@@ -184,10 +235,6 @@ export function TaskForm({ task, date, onSave, onClose }) {
               ? 'Simulation locale. La tâche reste sur ce navigateur.'
               : 'La tâche est enregistrée sur le serveur. Les paramètres ci-dessous restent sur ce navigateur.'}
           </small>
-          <label>
-            Projet
-            <input name="project" defaultValue={info.project} />
-          </label>
           <label>
             Équipement requis
             <input name="equipment" defaultValue={info.equipment} />

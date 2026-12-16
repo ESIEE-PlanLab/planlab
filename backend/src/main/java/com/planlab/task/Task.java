@@ -61,6 +61,10 @@ public class Task {
     @Column(name = "min_staff", nullable = false)
     private int minStaff = 1;
 
+    /** Id of the project of the task */
+    @Column(name = "project_id")
+    private Long projectId;
+
     public Long getId() {
         return id;
     }
@@ -143,5 +147,13 @@ public class Task {
 
     public void setMinStaff(int minStaff) {
         this.minStaff = minStaff;
+    }
+
+    public Long getProjectId() {
+        return projectId;
+    }
+
+    public void setProjectId(Long projectId) {
+        this.projectId = projectId;
     }
 }

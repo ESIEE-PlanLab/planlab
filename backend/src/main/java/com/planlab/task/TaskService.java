@@ -1,5 +1,6 @@
 package com.planlab.task;
 
+import com.planlab.project.ProjectService;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -11,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Business rules of the tasks. The controller only handles HTTP and calls this service.
  *
  * Rules:
+ * - the project must exist if provided;
  * - an ARCHIVED task can no longer be changed (neither its data nor its status), but it can be deleted;
  * - a flexible date needs a start date and an end date not before it, a fixed date has no end date;
  * - a link joins two different existing tasks, and a fixed link has a gap in days.
@@ -22,10 +24,12 @@ public class TaskService {
 
     private final TaskRepository tasks;
     private final TaskLinkRepository links;
+    private final ProjectService projects;
 
-    TaskService(TaskRepository tasks, TaskLinkRepository links) {
+    TaskService(TaskRepository tasks, TaskLinkRepository links, ProjectService projects) {
         this.tasks = tasks;
         this.links = links;
+        this.projects = projects;
     }
 
     public List<TaskResponse> findAll() {
@@ -95,7 +99,10 @@ public class TaskService {
         return task;
     }
 
-    private static void apply(TaskRequest request, Task task) {
+    private void apply(TaskRequest request, Task task) {
+        if (request.projectId() != null) {
+            projects.checkExists(request.projectId());
+        }
         checkDates(request);
         task.setName(request.name());
         task.setDescription(request.description());
@@ -107,6 +114,7 @@ public class TaskService {
         task.setLatestDate(request.latestDate());
         task.setStatus(request.status() != null ? request.status() : Task.Status.CREATED);
         task.setMinStaff(request.minStaff() != null ? request.minStaff() : 1);
+        task.setProjectId(request.projectId());
     }
 
     private static void checkDates(TaskRequest request) {

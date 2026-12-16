@@ -3,6 +3,8 @@ import { Header } from './components/Header.jsx'
 import { TeamProvider, PersonalScope } from './components/Team.jsx'
 import { TaskForm } from './components/TaskForm.jsx'
 import { Planning } from './pages/Planning.jsx'
+import { ProjectCreate } from './pages/ProjectCreate.tsx'
+import { Projects } from './pages/Projects.tsx'
 import { tasksApi, saveTask } from './services/taskService.js'
 
 export default function App() {
@@ -13,6 +15,8 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [page, setPage] = useState('planning')
+
   async function reload() {
     setLoading(true)
     setError('')
@@ -26,7 +30,7 @@ export default function App() {
     }
   }
   useEffect(() => {
-    reload()
+    void reload()
   }, [])
   useEffect(() => {
     if (loading || error) return
@@ -58,6 +62,11 @@ export default function App() {
   function close() {
     setModal(null)
   }
+  // Change de page et efface le message de la page précédente
+  function navigate(target) {
+    setNotice('')
+    setPage(target)
+  }
   async function save(task, fields) {
     const saved = await saveTask(task, fields)
     setTasks((list) =>
@@ -70,9 +79,12 @@ export default function App() {
   return (
     <TeamProvider tasks={interventions} save={save} notify={setNotice}>
       <Header
+        page={page}
+        onNavigate={navigate}
         experimental={experimental}
         onChange={(next, task) => {
-          if (task || next !== experimental) {
+          navigate('planning')
+          if (task || next !== experimental || page !== 'planning') {
             setRequest((prev) => (task ? { task, key: (prev?.key ?? 0) + 1 } : null))
             setExperimental(next)
           }
@@ -87,7 +99,20 @@ export default function App() {
             </button>
           </div>
         )}
-        {loading ? (
+        {page === 'projects' ? (
+          <Projects
+            onCreate={() => navigate('project-create')}
+            onDeleted={(project) => setNotice(`Projet « ${project.name} » supprimé.`)}
+          />
+        ) : page === 'project-create' ? (
+          <ProjectCreate
+            onCancel={() => navigate('projects')}
+            onCreated={(project) => {
+              setPage('projects')
+              setNotice(`Projet « ${project.name} » créé.`)
+            }}
+          />
+        ) : loading ? (
           <p className="panel loading" role="status">
             Chargement des tâches…
           </p>

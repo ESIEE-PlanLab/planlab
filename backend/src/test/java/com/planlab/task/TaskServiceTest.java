@@ -3,11 +3,14 @@ package com.planlab.task;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.planlab.project.ProjectNotFoundException;
+import com.planlab.project.ProjectService;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -22,13 +25,15 @@ class TaskServiceTest {
 
     private TaskRepository tasks;
     private TaskLinkRepository links;
+    private ProjectService projects;
     private TaskService service;
 
     @BeforeEach
     void setUp() {
         tasks = mock(TaskRepository.class);
         links = mock(TaskLinkRepository.class);
-        service = new TaskService(tasks, links);
+        projects = mock(ProjectService.class);
+        service = new TaskService(tasks, links, projects);
     }
 
     @Test
@@ -130,17 +135,26 @@ class TaskServiceTest {
     }
 
     private static TaskRequest request(String name) {
-        return new TaskRequest(name, "Description", false, "Maintenance", null, null, false, null, null, null, null);
+        return new TaskRequest(name, "Description", false, "Maintenance", null, null, false, null, null, null, null, null);
     }
 
     private static TaskRequest withDates(LocalDate start, boolean flexible, LocalDate end) {
         return new TaskRequest(
-                "Task", "Description", false, "Maintenance", null, start, flexible, end, null, null, null);
+                "Task", "Description", false, "Maintenance", null, start, flexible, end, null, null, null, null);
     }
 
     private static TaskRequest withLinks(LinkRequest... links) {
         return new TaskRequest(
-                "Task", "Description", false, "Maintenance", null, null, false, null, null, null, List.of(links));
+                "Task", "Description", false, "Maintenance", null, null, false, null, null, null, null, List.of(links));
+    }
+
+    @Test
+    void refusesAnUnknownProject() {
+        doThrow(new ProjectNotFoundException(99L)).when(projects).checkExists(99L);
+
+        assertThatThrownBy(() -> service.create(new TaskRequest("Task", "Text", false, "Maintenance", null, null, false, null, null, null, 99L, null)))
+                .isInstanceOf(ProjectNotFoundException.class);
+        verify(tasks, never()).save(any(Task.class));
     }
 
     private static Task task(Task.Status status) {

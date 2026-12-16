@@ -32,8 +32,8 @@ jobs:
           cache-dependency-path: backend/pom.xml
 
       # Fails if a Java file is not formatted (fix it with: mvn spotless:apply)
-#      - name: Code style
-#        run: mvn -B spotless:check
+      # - name: Code style
+      #   run: mvn -B spotless:check
 
       # Compiles, runs the unit tests (*Test, Surefire), packages the JAR,
       # then runs the integration tests (*IT, Failsafe) on a real PostgreSQL
@@ -68,8 +68,8 @@ jobs:
 
       - run: npm ci
       # Fails if a file is not formatted (fix it with: npm run format)
-#      - name: Code style
-#        run: npm run format:check
+      # - name: Code style
+      #   run: npm run format:check
       # Skipped if the script does not exist in package.json
       - run: npm run lint --if-present
       # Runs the tests and writes the coverage report (coverage/lcov.info)
@@ -104,6 +104,85 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
+  # Flyway: a new migration must come after every migration already on the
+  # target branch, and two migrations must never have the same version
+  migrations:
+    name: migrations
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Check the migration versions
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: |
+          DIR=backend/src/main/resources/db/migration
+          version() { sed -n 's#^.*/V\([0-9][0-9]*\)__.*\.sql$#\1#p'; }
+          MAX=$(git ls-tree --name-only "$BASE" "$DIR/" | version | sort -n | tail -1)
+          MAX=${MAX:-0}
+          echo "Highest version on $BASE: V$MAX"
+          STATUS=0
+          for V in $(git diff --name-only --diff-filter=A "$BASE"...HEAD -- "$DIR" | version); do
+            if [ "$V" -le "$MAX" ]; then
+              echo "::error::New migration V$V is not after V$MAX on $BASE: rename it V$((MAX + 1))__..."
+              STATUS=1
+            fi
+          done
+          DUP=$(find "$DIR" -name 'V*__*.sql' | version | sort | uniq -d)
+          if [ -n "$DUP" ]; then
+            echo "::error::Several migrations have the version: $DUP"
+            STATUS=1
+          fi
+          exit $STATUS
+
+  # Starts the production stack (the compose file delivered to the client,
+  # with images built from the code) and checks that it answers
+  smoke:
+    name: smoke (prod)
+    needs: [backend, frontend, docker]
+    runs-on: ubuntu-latest
+    env:
+      # Same file as "plup prod"; used by every "docker compose" command
+      COMPOSE_FILE: compose.prod.yaml
+    steps:
+      - uses: actions/checkout@v6
+
+      # --wait: returns once every service is running and healthy
+      # (db ready, then backend started with the migrations applied, then frontend)
+      - name: Start the production stack
+        run: docker compose up -d --build --wait --wait-timeout 300
+
+      - name: Frontend served by Nginx
+        run: |
+          curl -fsS -o index.html http://localhost:8081/
+          grep -qi '<html' index.html
+
+      # Any route under /api must get an answer from Spring (JSON), not from Nginx
+      # (502/504 error page, or index.html if /api is not forwarded)
+      - name: /api forwarded to the backend
+        run: |
+          read -r CODE TYPE < <(curl -s -o /dev/null -w '%{http_code} %{content_type}\n' http://localhost:8081/api/)
+          echo "HTTP $CODE, $TYPE"
+          if [[ "$CODE" == 5* ]]; then echo "Server error"; exit 1; fi
+          if [[ "$TYPE" != *json* ]]; then echo "The answer does not come from the backend"; exit 1; fi
+
+      - name: Database migrated by Flyway
+        run: |
+          COUNT=$(docker compose exec -T db \
+            psql -U postgres -d planlab -tAc "SELECT count(*) FROM flyway_schema_history WHERE success")
+          echo "Applied migrations: $COUNT"
+          [ "$COUNT" -gt 0 ]
+
+      - name: Logs of the services
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
 
   # Code quality: Sonar analysis with the coverage of the backend and frontend
   # tests. Fails if the quality gate (Sonar way) fails.
@@ -137,52 +216,3 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
           args: -Dsonar.qualitygate.wait=true
-
-  # Starts the production stack (the compose file delivered to the client,
-  # with images built from the code) and checks that it answers
-  smoke:
-    name: smoke (prod)
-    needs: [backend, frontend, docker]
-    runs-on: ubuntu-latest
-    env:
-      # Same files as "plup prod"; used by every "docker compose" command
-      COMPOSE_FILE: deploy/compose.yaml:compose.build.yaml
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Create a database password
-        run: mkdir -p secrets && openssl rand -hex 16 > secrets/db_password.txt
-
-      # --wait: returns once every service is running and healthy
-      # (db ready, then backend started with the migrations applied, then frontend)
-      - name: Start the production stack
-        run: docker compose --project-directory . up -d --build --wait --wait-timeout 300
-
-      - name: Frontend served by Nginx
-        run: |
-          curl -fsS -o index.html http://localhost:8080/
-          grep -qi '<html' index.html
-
-      # Any route under /api must get an answer from Spring (JSON), not from Nginx
-      # (502/504 error page, or index.html if /api is not forwarded)
-      - name: /api forwarded to the backend
-        run: |
-          read -r CODE TYPE < <(curl -s -o /dev/null -w '%{http_code} %{content_type}\n' http://localhost:8080/api/)
-          echo "HTTP $CODE, $TYPE"
-          if [[ "$CODE" == 5* ]]; then echo "Server error"; exit 1; fi
-          if [[ "$TYPE" != *json* ]]; then echo "The answer does not come from the backend"; exit 1; fi
-
-      - name: Database migrated by Flyway
-        run: |
-          COUNT=$(docker compose --project-directory . exec -T db \
-            psql -U postgres -d planlab -tAc "SELECT count(*) FROM flyway_schema_history WHERE success")
-          echo "Applied migrations: $COUNT"
-          [ "$COUNT" -gt 0 ]
-
-      - name: Logs of the services
-        if: failure()
-        run: docker compose --project-directory . logs
-
-      - name: Stop the stack
-        if: always()
-        run: docker compose --project-directory . down -v

@@ -16,6 +16,7 @@ public record TaskResponse(
         LocalDate latestDate,
         Task.Status status,
         int minStaff,
+        Long projectId,
         List<LinkResponse> links) {
 
     static TaskResponse from(Task task, List<TaskLink> links) {
@@ -31,6 +32,7 @@ public record TaskResponse(
                 task.getLatestDate(),
                 task.getStatus(),
                 task.getMinStaff(),
+                task.getProjectId(),
                 links.stream()
                         .map(link -> LinkResponse.from(link, task.getId()))
                         .toList());

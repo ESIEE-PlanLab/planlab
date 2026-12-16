@@ -1,7 +1,7 @@
 import { it, expect } from 'vitest'
 import { tasksOnDay, displayStatus, PLANNING_STATUSES, PLANNING_LEGEND } from './tasks.js'
 
-it('respecte les libellés du CDCG sans modifier le statut API', () => {
+it('affiche les bons libellés sans modifier le statut API', () => {
   const task = { status: 'CREATED', experimental: true }
   expect(PLANNING_STATUSES[displayStatus(task)]).toBe('En attente')
   expect(PLANNING_STATUSES[displayStatus({ ...task, experimental: false })]).toBe('À faire')
