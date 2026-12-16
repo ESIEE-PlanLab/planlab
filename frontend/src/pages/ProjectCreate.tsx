@@ -21,6 +21,7 @@ interface FormValues {
   duration: string
 }
 
+/** Message d'erreur de chaque champ (absent si le champ est correct) */
 interface FieldErrors {
   name?: string
   description?: string
@@ -28,6 +29,7 @@ interface FieldErrors {
   duration?: string
 }
 
+/** Vérifie le formulaire et renvoie les erreurs trouvées ({} si tout est bon). */
 function validate(values: FormValues): FieldErrors {
   const errors: FieldErrors = {}
   if (!values.name.trim()) {
@@ -46,7 +48,7 @@ function validate(values: FormValues): FieldErrors {
   return errors
 }
 
-/** Page « Créer un projet » (CDCG figure 22). */
+/** Page « Créer un projet ». */
 export function ProjectCreate({ onCancel, onCreated }: ProjectCreateProps) {
   const [values, setValues] = useState<FormValues>({
     name: '',
@@ -54,22 +56,26 @@ export function ProjectCreate({ onCancel, onCreated }: ProjectCreateProps) {
     startedDate: '',
     duration: '',
   })
-  const [errors, setErrors] = useState<FieldErrors>({})
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
+  const [errors, setErrors] = useState<FieldErrors>({}) // erreurs sous chaque champ
+  const [error, setError] = useState('') // erreur renvoyée par l'API
+  const [saving, setSaving] = useState(false) // true pendant l'envoi : boutons désactivés
 
+  /** Change un seul champ du formulaire et garde les autres. */
   function update(field: keyof FormValues, value: string) {
     setValues({ ...values, [field]: value })
   }
 
   async function submit(event: FormEvent) {
-    event.preventDefault()
+    event.preventDefault() // empêche le navigateur de recharger la page
+
+    // 1. Vérifier les champs : on s'arrête s'il y a au moins une erreur
     const fieldErrors = validate(values)
     setErrors(fieldErrors)
     if (Object.keys(fieldErrors).length > 0) {
       return
     }
 
+    // 2. Envoyer le projet à l'API
     setSaving(true)
     setError('')
     try {
@@ -77,7 +83,7 @@ export function ProjectCreate({ onCancel, onCreated }: ProjectCreateProps) {
         name: values.name.trim(),
         description: values.description.trim(),
         startedDate: values.startedDate,
-        estimatedDurationDays: values.duration ? Number(values.duration) : null,
+        estimatedDurationDays: values.duration ? Number(values.duration) : null, // vide → null
       })
       onCreated(project)
     } catch (e) {

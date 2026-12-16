@@ -12,14 +12,19 @@ import {
 } from './project.constants.ts'
 import type { Project, ProjectInput } from './project.types.ts'
 
-/** Appels à l'API des projets (/projects). */
+/**
+ * Appels à l'API des projets (/projects).
+ * Chaque méthode lance une Error avec un message lisible si l'API répond une erreur.
+ */
 export class ProjectService {
   private readonly url: string
 
+  // apiUrl peut être changée, par exemple dans les tests
   constructor(apiUrl: string = API_URL) {
     this.url = `${apiUrl}/projects`
   }
 
+  /** GET /projects : tous les projets. */
   async getAll(): Promise<Project[]> {
     const response = await fetch(this.url)
 
@@ -29,10 +34,12 @@ export class ProjectService {
     return response.json()
   }
 
+  /** GET /projects/{id} : un projet. */
   async get(id: number): Promise<Project> {
     const response = await fetch(`${this.url}/${id}`)
 
     if (response.status === 404) {
+      // 404 = le projet n'existe pas
       throw new Error(PROJECT_NOT_FOUND)
     }
 
@@ -42,6 +49,7 @@ export class ProjectService {
     return response.json()
   }
 
+  /** POST /projects : crée un projet et renvoie le projet créé. */
   async create(input: ProjectInput): Promise<Project> {
     const response = await fetch(this.url, {
       method: 'POST',
@@ -50,6 +58,7 @@ export class ProjectService {
     })
 
     if (response.status === 400) {
+      // 400 = un champ envoyé est invalide
       throw new Error(PROJECT_INVALID)
     }
 
@@ -59,6 +68,7 @@ export class ProjectService {
     return response.json()
   }
 
+  /** PUT /projects/{id} : remplace tout le projet et renvoie le projet modifié. */
   async update(id: number, input: ProjectInput): Promise<Project> {
     const response = await fetch(`${this.url}/${id}`, {
       method: 'PUT',
@@ -67,10 +77,12 @@ export class ProjectService {
     })
 
     if (response.status === 400) {
+      // 400 = un champ envoyé est invalide
       throw new Error(PROJECT_INVALID)
     }
 
     if (response.status === 409) {
+      // 409 = le projet n'est plus actif
       throw new Error(PROJECT_NOT_ACTIVE)
     }
 
@@ -80,9 +92,12 @@ export class ProjectService {
     return response.json()
   }
 
+  /** DELETE /projects/{id} : supprime un projet. */
   async delete(id: number): Promise<void> {
     const response = await fetch(`${this.url}/${id}`, { method: 'DELETE' })
+
     if (response.status === 409) {
+      // 409 = le projet contient encore des tâches
       throw new Error(PROJECT_HAS_TASKS)
     }
 
@@ -92,4 +107,5 @@ export class ProjectService {
   }
 }
 
+// L'instance à utiliser dans les pages
 export const projectService = new ProjectService()

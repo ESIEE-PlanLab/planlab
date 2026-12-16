@@ -17,7 +17,7 @@ export function TaskForm({ task, date, onSave, onClose }) {
       .catch(() => setProjects([]))
   }, [])
 
-  // Projets proposés : les projets actifs (CDCF UC21), plus le projet actuel de la tâche
+  // Projets proposés : les projets actifs, plus le projet actuel de la tâche
   const choices = (projects ?? []).filter(
     (project) => project.status === 'ACTIVE' || project.id === task.projectId,
   )

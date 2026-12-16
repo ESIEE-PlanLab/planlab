@@ -1,10 +1,13 @@
-/** Libellé affiché de chaque statut. Les clés sont celles de Project.Status côté backend. */
+/**
+ * Texte affiché à l'écran pour chaque statut.
+ * Les clés doivent être les mêmes que dans ProjectStatus (project.types.ts).
+ */
 export const PROJECT_STATUSES = {
   ACTIVE: 'Actif',
   PAUSED: 'En pause',
   CLOSED: 'Clôturé',
   ARCHIVED: 'Archivé',
-} as const
+}
 
 // Erreurs de validation du formulaire « Créer un projet »
 

@@ -1,6 +1,8 @@
-import type { PROJECT_STATUSES } from './project.constants.ts'
-
-export type ProjectStatus = keyof typeof PROJECT_STATUSES
+/**
+ * Les statuts possibles d'un projet (Project.Status côté backend).
+ * Pour ajouter un statut : l'ajouter ici ET dans PROJECT_STATUSES (project.constants.ts).
+ */
+export type ProjectStatus = 'ACTIVE' | 'PAUSED' | 'CLOSED' | 'ARCHIVED'
 
 /** Un projet renvoyé par l'API (ProjectResponse côté backend). */
 export interface Project {
@@ -14,13 +16,19 @@ export interface Project {
 }
 
 /**
- * Corps d'un POST ou d'un PUT (ProjectRequest côté backend).
- * Le statut est facultatif : le backend met ACTIVE s'il est absent.
- * Les autres champs sont obligatoires (éventuellement null), car un PUT remplace tout le projet.
+ * Ce qu'on envoie à l'API pour créer (POST) ou modifier (PUT) un projet (ProjectRequest côté backend).
+ * Pas d'id : c'est le backend qui le choisit.
+ * Le statut est facultatif (le « ? ») : le backend met ACTIVE s'il est absent.
  */
-export type ProjectInput = Omit<Project, 'id' | 'status'> & { status?: ProjectStatus }
+export interface ProjectInput {
+  name: string
+  description: string | null
+  status?: ProjectStatus
+  startedDate: string
+  estimatedDurationDays: number | null
+}
 
-/** CDCF UC20 : seul un projet actif peut être modifié. */
-export function isModifiable(project: Pick<Project, 'status'>): boolean {
+/** Seul un projet actif peut être modifié. */
+export function isModifiable(project: Project): boolean {
   return project.status === 'ACTIVE'
 }
