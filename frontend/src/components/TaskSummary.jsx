@@ -1,6 +1,6 @@
 import React from 'react'
 import dayjs from 'dayjs'
-import { ArrowLeft, ChevronRight } from 'lucide-react'
+import { ArrowLeft, ChevronRight, LockKeyhole } from 'lucide-react'
 import { taskEnd, taskType } from '../tasks.js'
 import { number } from '../experimental.js'
 import { Actions, useTeam } from './Team.jsx'
@@ -9,7 +9,7 @@ import { PersonalCard, TaskGroups } from './TaskGroups.jsx'
 
 const shortDate = (date) => dayjs(date).locale('fr').format('D MMM')
 
-export function TaskSummary({ tasks, period, open, filtered, clearWeek, clearDay }) {
+export function TaskSummary({ tasks, period, open, filtered, clearWeek, clearDay, showClose }) {
   const team = useTeam()
   const title = clearDay
     ? 'Tâches du jour'
@@ -69,6 +69,20 @@ export function TaskSummary({ tasks, period, open, filtered, clearWeek, clearDay
           }}
         </TaskGroups>
       </div>
+      {showClose && (
+        <footer className="summary-footer">
+          <button
+            type="button"
+            className={team ? 'button primary' : 'button'}
+            disabled={!team}
+            title={!team ? 'Clôture indisponible dans le lot 1' : undefined}
+            onClick={() => team.open('close')}
+          >
+            <LockKeyhole size={15} aria-hidden="true" />
+            Fermer le planning
+          </button>
+        </footer>
+      )}
     </aside>
   )
 }

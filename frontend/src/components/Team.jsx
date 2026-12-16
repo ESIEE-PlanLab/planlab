@@ -8,6 +8,8 @@ import '../styles/experimental.css'
 const KEY = 'planlab.experimental.v1'
 const initial = { people: [], absences: [], closed: {}, details: {}, events: [] }
 const Team = createContext(null)
+const TaskDetails = createContext({})
+export const useTaskDetails = () => useContext(TaskDetails)
 export function PersonalScope({ children }) {
   return <Team.Provider value={null}>{children}</Team.Provider>
 }
@@ -32,7 +34,7 @@ export function TeamProvider({ children, tasks: source, save: saveServer, notify
   const drafts = data.drafts || {}
   const tasks = local
     ? [
-        ...source.map((t) => ({ ...t, ...drafts[t.id] })),
+        ...source.map((t) => ({ ...t, ...drafts[t.id], links: t.links })),
         ...Object.values(drafts).filter((t) => t.id < 0),
       ]
     : source
@@ -122,7 +124,7 @@ export function TeamProvider({ children, tasks: source, save: saveServer, notify
         notify: (message) => notify(message + (local ? ' · Simulation locale.' : '')),
       }}
     >
-      {children}
+      <TaskDetails.Provider value={data.details}>{children}</TaskDetails.Provider>
     </Team.Provider>
   )
 }
@@ -199,16 +201,11 @@ export function Actions({ task, compact = false }) {
           )}
         </>
       )}
-      {!compact && (
-        <button className="button" onClick={() => open('links', task)}>
-          Voir les tâches liées
-        </button>
-      )}
     </div>
   )
 }
 
-export function TeamTools({ day, create, reset }) {
+export function TeamTools({ reset }) {
   const team = useTeam()
   const { open, data } = team
   return (
@@ -235,22 +232,15 @@ export function TeamTools({ day, create, reset }) {
           </select>
         </label>
       )}
-      {team.admin && (
-        <button className="button primary" onClick={() => create({ experimental: true }, day)}>
-          Nouvelle intervention
+      {team.manage && !team.admin && (
+        <button className="button" onClick={() => open('absence')}>
+          Déclarer une absence
         </button>
       )}
-      {team.manage && (
-        <>
-          <button className="button" onClick={() => open('absence')}>
-            Déclarer une absence
-          </button>
-          {team.local && team.admin && data.events.length > 0 && (
-            <button className="button" onClick={() => open('clear')}>
-              Réinitialiser la simulation
-            </button>
-          )}
-        </>
+      {team.local && team.admin && data.events.length > 0 && (
+        <button className="button" onClick={() => open('clear')}>
+          Réinitialiser la simulation
+        </button>
       )}
     </div>
   )

@@ -72,37 +72,6 @@
   background: #f5f7fa;
   overflow-wrap: anywhere;
 }
-.exp-links {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: auto repeat(7, auto);
-  grid-auto-flow: column;
-  gap: 4px;
-}
-.exp-links .exp-actions {
-  grid-column: span 2;
-  justify-content: space-between;
-}
-.exp-link-day {
-  background: #f5f7fa;
-  padding: 5px;
-  display: grid;
-  align-content: start;
-  gap: 3px;
-  border-radius: 5px;
-  font-size: 12px;
-}
-.exp-link-day button {
-  border: 0;
-  border-radius: 4px;
-  font-size: 12px;
-  padding: 4px;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-.exp-link-day button[aria-pressed='true'] {
-  outline: 2px solid var(--teal);
-}
 .exp-link {
   color: var(--teal);
   background: none;
@@ -160,12 +129,6 @@
 }
 .exp-move .exp-actions {
   justify-content: flex-end;
-}
-[data-linked='false'] {
-  opacity: 0.48;
-}
-[data-linked='true'] {
-  box-shadow: inset 0 0 0 1px var(--teal);
 }
 .exp-tools label {
   font-size: 13px;

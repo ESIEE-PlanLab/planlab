@@ -2,9 +2,8 @@ import React, { useState } from 'react'
 import dayjs from 'dayjs'
 import { Dialog } from './Dialog.jsx'
 import { useTeam } from './Team.jsx'
-import { formatDay, absent, related, conflicts, requestedIn } from '../experimental.js'
+import { absent, conflicts, requestedIn } from '../experimental.js'
 import { taskEnd } from '../tasks.js'
-import { Status } from './Status.jsx'
 
 const local = (
   <small>
@@ -12,61 +11,6 @@ const local = (
     notification.
   </small>
 )
-
-function Fortnight({ task, chain, go }) {
-  const { active, state } = useTeam()
-  const [offset, setOffset] = useState(0)
-  const monday = dayjs(task.scheduledDate).locale('fr').startOf('week').add(offset, 'week')
-  const days = Array.from({ length: 14 }, (_, i) => monday.add(i, 'day'))
-  return (
-    <section className="exp-links">
-      <div className="exp-actions">
-        <button
-          type="button"
-          className="button"
-          aria-label="Semaine précédente"
-          onClick={() => setOffset(offset - 1)}
-        >
-          ←
-        </button>
-        <strong>
-          {monday.format('D MMM')} – {days.at(-1).format('D MMM YYYY')}
-        </strong>
-        <button
-          type="button"
-          className="button"
-          aria-label="Semaine suivante"
-          onClick={() => setOffset(offset + 1)}
-        >
-          →
-        </button>
-      </div>
-      {days.map((d) => {
-        const date = d.format('YYYY-MM-DD')
-        const items = active.filter(
-          (t) => t.scheduledDate && t.scheduledDate <= date && taskEnd(t) >= date,
-        )
-        return (
-          <div key={date} className="exp-link-day">
-            <time>{d.format('dd D')}</time>
-            {items.map((t) => (
-              <button
-                type="button"
-                className={'status-' + state(t)}
-                key={t.id}
-                data-linked={chain.includes(t)}
-                aria-pressed={t.id === task.id}
-                onClick={() => go(t)}
-              >
-                {t.name}
-              </button>
-            ))}
-          </div>
-        )
-      })}
-    </section>
-  )
-}
 
 function Assignment({ task, swap }) {
   const { data, meta, change, close, open } = useTeam()
@@ -161,7 +105,7 @@ function Assignment({ task, swap }) {
   )
 }
 
-export function TeamDialogs({ month, go }) {
+export function TeamDialogs({ month }) {
   const {
     data,
     update,
@@ -329,36 +273,6 @@ export function TeamDialogs({ month, go }) {
         {local}
       </Dialog>
     )
-  if (name === 'links') {
-    const chain = related(active, data.details, task.id)
-    return (
-      <Dialog title="Tâches liées" onClose={close}>
-        <Fortnight task={task} chain={chain} go={go} />
-        {chain.length === 1 && <p>Aucune tâche liée à cette intervention.</p>}
-        {chain.map((t) => {
-          const prev = active.find((p) => p.id === meta(t).previous)
-          const gap =
-            prev?.scheduledDate && t.scheduledDate
-              ? dayjs(t.scheduledDate).diff(prev.scheduledDate, 'day')
-              : null
-          return (
-            <div key={t.id} className="exp-item">
-              {prev && (
-                <small>
-                  {prev.name} → {gap != null && (gap >= 0 ? '+' : '') + gap + ' j'}
-                </small>
-              )}
-              <button disabled={!t.scheduledDate} className="exp-link" onClick={() => go(t)}>
-                {t.name}
-              </button>
-              <small>{t.scheduledDate ? formatDay(t.scheduledDate) : 'À planifier'}</small>
-              <Status task={t} />
-            </div>
-          )
-        })}
-      </Dialog>
-    )
-  }
   const labels = {
     validate: ['Valider la demande', 'Confirmer la validation'],
     refuse: ['Refuser la demande', 'Confirmer le refus'],

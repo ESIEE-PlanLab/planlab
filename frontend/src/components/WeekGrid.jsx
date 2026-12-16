@@ -1,16 +1,26 @@
 import React, { useRef, useState } from 'react'
+import { weekBars } from '../month.js'
 import dayjs from 'dayjs'
-import { tasksOnDay, taskEnd, taskType, displayStatus, PLANNING_STATUSES } from '../tasks.js'
+import { taskEnd, displayStatus, PLANNING_STATUSES } from '../tasks.js'
 import '../styles/week.css'
 import { Overload, useTeam } from './Team.jsx'
-import { number } from '../experimental.js'
 
 const dayNames = ['Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.', 'Dim.']
 
-export function WeekGrid({ start, tasks, visible, weekend, selection, select, propose }) {
+export function WeekGrid({ start, visible, weekend, selection, select, propose }) {
   const drag = useRef(null)
   const team = useTeam()
   const [target, setTarget] = useState(null)
+  const days = dayNames
+    .slice(0, weekend ? 7 : 5)
+    .map((_, i) => start.add(i, 'day').format('YYYY-MM-DD'))
+  const bars = weekBars(days, null, visible)
+  const rows = Math.max(1, ...bars.map((bar) => bar.row + 1))
+  function dateAt(event, dates) {
+    const rect = event.currentTarget.getBoundingClientRect()
+    const index = Math.floor(((event.clientX - rect.left) * dates.length) / rect.width)
+    return dates[index] ?? dates[0]
+  }
   function begin(e, task, date, edge) {
     e.stopPropagation()
     drag.current = { task, date, edge }
@@ -39,22 +49,16 @@ export function WeekGrid({ start, tasks, visible, weekend, selection, select, pr
   return (
     <>
       <div className="week-scroll" role="region" aria-label="Planning hebdomadaire" tabIndex={0}>
-        <div className="week-board" style={{ '--columns': weekend ? 7 : 5 }}>
+        <div className="week-board" style={{ '--columns': days.length, '--rows': rows }}>
           {dayNames.slice(0, weekend ? 7 : 5).map((name, index) => {
             const current = start.add(index, 'day')
             const date = current.format('YYYY-MM-DD')
-            const items = tasksOnDay(visible, date)
-            const rest = index >= 5
-            const empty = tasksOnDay(tasks, date).length
-              ? 'Aucune tâche correspondante'
-              : rest
-                ? 'Week-end'
-                : 'Aucune tâche prévue'
             return (
               <section
                 key={date}
+                style={{ gridColumn: index + 1 }}
                 data-overload={team?.load(date).excess > 0}
-                className={'week-day' + (rest ? ' weekend-day' : '')}
+                className="week-day"
                 data-active={target === date || selection?.day === date}
                 onClick={(event) => {
                   if (!event.target.closest('button')) select({ day: date })
@@ -67,65 +71,76 @@ export function WeekGrid({ start, tasks, visible, weekend, selection, select, pr
                 }}
                 onDrop={(e) => drop(e, date)}
               >
-                <h3>
-                  <button
-                    aria-label={current.format('dddd D MMMM YYYY')}
-                    aria-pressed={selection?.day === date}
-                    onClick={() => select({ day: date })}
-                  >
-                    {name} {current.date()}
-                  </button>
-                </h3>
-                {team ? (
-                  <Overload date={date} />
-                ) : (
-                  <div className="week-load" title="Mobilisation et capacité indisponibles">
-                    <span aria-label="Charge indisponible">—</span>
-                    <div className="load-track" />
-                  </div>
-                )}
-                {!items.length && <p className="week-empty">{empty}</p>}
-                {items.map((task) => {
-                  const state = team?.state(task) ?? displayStatus(task)
-                  const editable =
-                    task.status !== 'ARCHIVED' && (!team || (team.manage && task.status !== 'DONE'))
-                  return (
+                <div>
+                  <h3>
                     <button
-                      key={task.id}
-                      className="week-task"
-                      data-linked={selection.chain?.some((t) => t.id === task.id)}
-                      aria-pressed={selection?.taskId === task.id}
-                      onClick={() => select({ day: date, taskId: task.id })}
-                      draggable={editable}
-                      onDragStart={(e) => begin(e, task, date)}
-                      onDragEnd={finish}
+                      aria-label={current.format('dddd D MMMM YYYY')}
+                      aria-pressed={selection?.day === date}
+                      onClick={() => select({ day: date })}
                     >
-                      <strong>{task.name}</strong>
-                      <span>{team?.meta(task).project || taskType(task)}</span>
-                      <span className={'week-state status-' + state}>
-                        {PLANNING_STATUSES[state]}
-                      </span>
-                      {team ? (
-                        <span>Durée {number(task.estimatedDurationDays)} j</span>
-                      ) : (
-                        <span title="Mobilisation indisponible">Charge —</span>
-                      )}
-                      {editable &&
-                        ['start', 'end'].map(
-                          (edge) =>
-                            (edge === 'start' ? task.scheduledDate : taskEnd(task)) === date && (
-                              <span
-                                key={edge}
-                                className={'week-edge ' + edge}
-                                draggable
-                                onDragStart={(e) => begin(e, task, date, edge)}
-                                title={edge === 'start' ? 'Déplacer le début' : 'Déplacer la fin'}
-                              />
-                            ),
-                        )}
+                      {name} {current.date()}
                     </button>
-                  )
-                })}
+                  </h3>
+                  {team && <Overload date={date} />}
+                </div>
+                {bars
+                  .filter((bar) => bar.dates[0] === date)
+                  .map(({ task, dates, row, before, after }) => {
+                    const state = team?.state(task) ?? displayStatus(task)
+                    const period = [dates[0], ...(dates.length > 1 ? [dates.at(-1)] : [])]
+                      .map((d) => dayjs(d).locale('fr').format('D MMM'))
+                      .join(' – ')
+                    const label = [task.name, PLANNING_STATUSES[state], period].join(' · ')
+                    const editable =
+                      task.status !== 'ARCHIVED' &&
+                      (!team || (team.manage && task.status !== 'DONE'))
+                    return (
+                      <button
+                        key={task.id}
+                        className={'week-task status-' + state}
+                        title={label}
+                        aria-label={label}
+                        style={{ gridRow: row + 2, '--span': dates.length }}
+                        onDragOver={(e) => {
+                          if (drag.current) {
+                            e.preventDefault()
+                            e.stopPropagation()
+                            setTarget(dateAt(e, dates))
+                          }
+                        }}
+                        onDrop={(e) => {
+                          e.stopPropagation()
+                          drop(e, dateAt(e, dates))
+                        }}
+                        aria-pressed={selection?.taskId === task.id}
+                        onClick={(e) =>
+                          select({ day: e.detail ? dateAt(e, dates) : date, taskId: task.id })
+                        }
+                        draggable={editable}
+                        onDragStart={(e) => begin(e, task, dateAt(e, dates))}
+                        onDragEnd={finish}
+                      >
+                        {before && '← '}
+                        {task.name}
+                        {after && ' →'}
+                        {editable &&
+                          ['start', 'end'].map(
+                            (edge) =>
+                              (edge === 'start' ? !before : !after) && (
+                                <span
+                                  key={edge}
+                                  className={'week-edge ' + edge}
+                                  draggable
+                                  onDragStart={(e) =>
+                                    begin(e, task, edge === 'start' ? date : dates.at(-1), edge)
+                                  }
+                                  title={edge === 'start' ? 'Déplacer le début' : 'Déplacer la fin'}
+                                />
+                              ),
+                          )}
+                      </button>
+                    )
+                  })}
               </section>
             )
           })}

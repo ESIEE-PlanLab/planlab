@@ -1,10 +1,10 @@
-import React, { useState } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import dayjs from 'dayjs'
 import { SemesterGrid } from '../components/SemesterGrid.jsx'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { MonthGrid } from '../components/MonthGrid.jsx'
 import { WeekGrid } from '../components/WeekGrid.jsx'
-import { PlanningDetail } from '../components/PlanningDetail.jsx'
+import { PlanningDetail, TaskInfo } from '../components/PlanningDetail.jsx'
 import '../styles/calendar.css'
 import {
   PLANNING_STATUSES,
@@ -16,11 +16,12 @@ import {
   reschedule,
 } from '../tasks.js'
 import { Dialog } from '../components/Dialog.jsx'
-import { TeamTools, MovePanel, useTeam } from '../components/Team.jsx'
+import { TeamTools, MovePanel, useTeam, useTaskDetails } from '../components/Team.jsx'
 import { TeamDialogs } from '../components/TeamDialogs.jsx'
+import { dependencies, linkCalendar, connectedIds } from '../linkedTasks.js'
+import { LinkedTasks } from '../components/LinkedTasks.jsx'
 import { TaskSummary } from '../components/TaskSummary.jsx'
 import { periodTasks } from '../experimental.js'
-import { related } from '../experimental.js'
 
 const DATE = 'YYYY-MM-DD'
 const VIEWS = { week: 'Semaine', month: 'Mois', semester: 'Semestre' }
@@ -60,7 +61,14 @@ function periodLabel(date, view, start, end) {
   return `${start.format(start.year() === end.year() ? 'D MMMM' : 'D MMMM YYYY')} au ${prettyDate(end)}`
 }
 
-export function Planning({ tasks: source, openTask, onSave, experimental = false, initialTask }) {
+export function Planning({
+  tasks: source,
+  openTask,
+  onSave,
+  experimental = false,
+  initialTask,
+  constraints = [],
+}) {
   const team = useTeam()
   const tasks = team?.active ?? source
   const [project, setProject] = useState('')
@@ -77,11 +85,57 @@ export function Planning({ tasks: source, openTask, onSave, experimental = false
   const [weekFocus, setWeekFocus] = useState(false)
   const [dayFocus, setDayFocus] = useState(false)
   const [taskId, setTaskId] = useState(initialTask?.id ?? null)
+  const [viewMode, setViewMode] = useState('normal')
+  const [selectedTaskId, setSelectedTaskId] = useState(null)
+  const [linkOffset, setLinkOffset] = useState(0)
+  const [linkView, setLinkView] = useState('week')
+  const beforeLinks = useRef(null)
+  const beforeTask = useRef(null)
+  const details = useTaskDetails()
+  const links = dependencies(tasks, details, constraints)
+  const linked = viewMode === 'linkedTasks'
+  const selectedLink = linked ? tasks.find((t) => t.id === selectedTaskId) : null
+  function hasLinks(id) {
+    return links.some((edge) => edge.from === id || edge.to === id)
+  }
+  function openLinks(id) {
+    setTaskId(null)
+    beforeLinks.current = {
+      query,
+      project,
+      person,
+      type,
+      status,
+      weekend,
+      button: document.activeElement,
+    }
+    setSelectedTaskId(id)
+    setLinkView(grid ? 'month' : 'week')
+    setLinkOffset(0)
+    if (!grid && view !== 'week') setWeekend(true)
+    setViewMode('linkedTasks')
+  }
+  function leaveLinks() {
+    const saved = beforeLinks.current
+    setQuery(saved.query)
+    setProject(saved.project)
+    setPerson(saved.person)
+    setType(saved.type)
+    setStatus(saved.status)
+    setWeekend(saved.weekend)
+    setViewMode('normal')
+    setSelectedTaskId(null)
+  }
+  useEffect(() => {
+    if (!linked && beforeLinks.current) {
+      beforeLinks.current.button?.focus({ preventScroll: true })
+      beforeLinks.current = null
+    }
+  }, [linked])
   const [start, end] = period(date, view)
   const current = dayjs(date).locale('fr')
   const month = current.format('YYYY-MM')
   const moving = team?.panel?.name === 'move'
-  const chain = team && taskId ? related(tasks, team.data.details, taskId) : []
   let day = date
   if (!weekend && (grid || weekly) && (current.day() === 0 || current.day() === 6)) {
     const friday = current.startOf('week').add(4, 'day')
@@ -90,7 +144,6 @@ export function Planning({ tasks: source, openTask, onSave, experimental = false
   const selection = {
     day: !dayFocus ? null : day,
     taskId,
-    chain: chain.length > 1 ? chain : null,
   }
   function reset() {
     setDayFocus(false)
@@ -107,15 +160,32 @@ export function Planning({ tasks: source, openTask, onSave, experimental = false
     team.close()
     reset()
     setView('month')
-    select({ day: task.scheduledDate, taskId: task.id })
+    beforeTask.current = null
+    setDate(task.scheduledDate)
+    if (!linked && hasLinks(task.id)) openLinks(task.id)
+    else setTaskId(task.id)
   }
   function select(next) {
     if (moving) team.close()
+    if (!linked && next.taskId != null && next.taskId === taskId) {
+      closeDetail()
+      return
+    }
+    if (!linked && next.taskId != null && hasLinks(next.taskId)) {
+      openLinks(next.taskId)
+      return
+    }
+    if (next.taskId != null && taskId == null) beforeTask.current = { date, dayFocus }
     setDayFocus((active) => next.taskId == null || (active && next.day === day))
     setDate(next.day)
     setTaskId(next.taskId ?? null)
   }
   function closeDetail() {
+    if (beforeTask.current) {
+      setDate(beforeTask.current.date)
+      setDayFocus(beforeTask.current.dayFocus)
+      beforeTask.current = null
+    }
     setTaskId(null)
   }
 
@@ -133,6 +203,35 @@ export function Planning({ tasks: source, openTask, onSave, experimental = false
       (!type || taskType(t) === type) &&
       (!status || (team?.state(t) ?? displayStatus(t)) === status),
   )
+  const chainIds = linked ? connectedIds(links, selectedTaskId) : null
+  const linkedMonth = linked && linkView === 'month'
+  const linkMonthStart = current.startOf('month')
+  const linkStart = linkMonthStart.add(linkOffset, 'month')
+  const linkTasks = linked && tasks.filter((t) => chainIds.has(t.id) || filtered.includes(t))
+  const linkGrid =
+    linked && !linkedMonth
+      ? linkCalendar(linkTasks, links, selectedTaskId, linkOffset, weekend)
+      : null
+  function linkPeriod(task, scale) {
+    const scheduled = dayjs(task?.scheduledDate || date)
+    setLinkOffset(scale === 'month' ? scheduled.startOf('month').diff(linkMonthStart, 'month') : 0)
+    if ([0, 6].includes(scheduled.day())) setWeekend(true)
+  }
+  function chooseLinked(task) {
+    if (task.id === selectedTaskId) {
+      if (moving) team.close()
+      leaveLinks()
+      return
+    }
+    if (!hasLinks(task.id)) {
+      leaveLinks()
+      select({ day: task.scheduledDate, taskId: task.id })
+      return
+    }
+    setSelectedTaskId(task.id)
+
+    if (task.scheduledDate) linkPeriod(task, linkView)
+  }
   const visible = filtered.filter(
     (t) =>
       t.scheduledDate && t.scheduledDate <= end.format(DATE) && taskEnd(t) >= start.format(DATE),
@@ -185,6 +284,7 @@ export function Planning({ tasks: source, openTask, onSave, experimental = false
     <MovePanel key={team.panel.task.id} task={team.panel.task} done={go} />
   ) : !selectedTask && (team || !dayFocus) ? (
     <TaskSummary
+      showClose={grid && !dayFocus && (!team || (team.manage && !team.closed(date)))}
       key={dayFocus ? day : 'summary'}
       tasks={dayFocus ? tasksOnDay(summary, day) : summary}
       period={
@@ -194,7 +294,11 @@ export function Planning({ tasks: source, openTask, onSave, experimental = false
       }
       clearDay={dayFocus ? () => setDayFocus(false) : null}
       filtered={hasFilters}
-      open={(task) => setTaskId(task.id)}
+      open={(task) => {
+        beforeTask.current = null
+        if (hasLinks(task.id)) openLinks(task.id)
+        else setTaskId(task.id)
+      }}
       clearWeek={focused ? () => setWeekFocus(false) : null}
     />
   ) : (
@@ -221,48 +325,69 @@ export function Planning({ tasks: source, openTask, onSave, experimental = false
     <>
       <section
         className="planning-panel"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && (linked || selectedTask)) {
+            if (moving) team.close()
+            else if (linked) leaveLinks()
+            else closeDetail()
+          }
+        }}
         aria-label={experimental ? 'Planning expérimental' : 'Planning personnel'}
       >
+        {linked && !linkedMonth && (
+          <h2 className="dependency-heading">
+            {experimental ? 'Planning expérimental' : 'Planning personnel'}
+          </h2>
+        )}
         <div className="planner-toolbar">
           <div className="period-group">
             <button
               className="icon-button"
-              onClick={() => shift(-1)}
+              onClick={() => (linked ? setLinkOffset(linkOffset - 1) : shift(-1))}
               aria-label="Période précédente"
             >
               <ChevronLeft size={16} />
             </button>
-            <h1 aria-live="polite">{periodLabel(date, view, start, end)}</h1>
-            <button className="icon-button" onClick={() => shift(1)} aria-label="Période suivante">
+            <h1 aria-live="polite">
+              {linkedMonth
+                ? linkStart.format('MMMM YYYY')
+                : linked
+                  ? periodLabel(date, 'week', linkGrid.days[0], linkGrid.days.at(-1))
+                  : periodLabel(date, view, start, end)}
+            </h1>
+            <button
+              className="icon-button"
+              onClick={() => (linked ? setLinkOffset(linkOffset + 1) : shift(1))}
+              aria-label="Période suivante"
+            >
               <ChevronRight size={16} />
             </button>
-            {team &&
-              grid &&
-              (team.closed(date) ? (
-                <span className="exp-ok">Planning fermé</span>
-              ) : (
-                team.manage && (
-                  <button className="button small" onClick={() => team.open('close')}>
-                    Fermer le planning
-                  </button>
-                )
-              ))}
-            {grid && !experimental && (
-              <button className="button small" disabled title="Clôture indisponible dans le lot 1">
-                Fermer le planning
-              </button>
+            {!linked && grid && team?.closed(date) && (
+              <span className="exp-ok">Planning fermé</span>
             )}
           </div>
           <div className="segmented" aria-label="Échelle du planning">
             {Object.entries(VIEWS).map(([value, label]) => (
               <button
                 key={value}
-                aria-pressed={view === value}
+                aria-pressed={(linked ? linkView : view) === value}
                 onClick={() => {
+                  if (linked && value !== 'semester') {
+                    if (value !== linkView) {
+                      setView(value)
+                      setDate(selectedLink?.scheduledDate || date)
+                      setDayFocus(false)
+                      setWeekFocus(false)
+                      setLinkView(value)
+                      linkPeriod(selectedLink, value)
+                    }
+                    return
+                  }
+                  if (linked) leaveLinks()
                   if (value === view) return
                   team?.close()
                   setTaskId(null)
-                  setDate(dayjs().format(DATE))
+                  if (value !== 'week') setDate(dayjs().format(DATE))
                   setWeekFocus(false)
                   setDayFocus(false)
                   setView(value)
@@ -273,10 +398,11 @@ export function Planning({ tasks: source, openTask, onSave, experimental = false
             ))}
           </div>
         </div>
-        {team && <TeamTools day={day} create={openTask} reset={reset} />}
+        {!linked && team && <TeamTools reset={reset} />}
         <div
           className={team ? 'calendar-filters exp-filters' : 'calendar-filters'}
           onChange={() => {
+            if (linked) return
             setTaskId(null)
             if (moving) team.close()
           }}
@@ -338,7 +464,22 @@ export function Planning({ tasks: source, openTask, onSave, experimental = false
                 ))}
             </select>
           </label>
-          <button className="button" onClick={reset}>
+          <button
+            className="button"
+            onClick={
+              linked
+                ? () => {
+                    setProject('')
+                    setQuery('')
+                    setStatus('')
+                    setType('')
+                    setPerson('')
+                    setWeekend(true)
+                    setLinkOffset(0)
+                  }
+                : reset
+            }
+          >
             Réinitialiser
           </button>
 
@@ -347,63 +488,113 @@ export function Planning({ tasks: source, openTask, onSave, experimental = false
               type="checkbox"
               checked={weekend}
               onChange={(e) => {
-                if (!e.target.checked && [0, 6].includes(current.day())) setDayFocus(false)
+                if (!linked && !e.target.checked && [0, 6].includes(current.day()))
+                  setDayFocus(false)
                 setWeekend(e.target.checked)
               }}
             />
             Afficher le week-end
           </label>
         </div>
-        {weekly && !team && <p className="week-caption">Charge totale de l’équipe</p>}
-        <div
-          className={
-            grid || weekly ? 'calendar-layout with-detail daily-layout' : 'calendar-layout'
-          }
-        >
-          <div className="calendar-content">
-            {weekly ? (
-              <WeekGrid
-                start={start}
-                tasks={tasks}
-                visible={visible}
-                weekend={weekend}
-                selection={selection}
-                select={select}
-                propose={propose}
-              />
-            ) : grid ? (
+        {linked && (
+          <LinkedTasks
+            grid={linkGrid}
+            tasks={tasks}
+            selected={selectedLink}
+            detail={selectedLink && <TaskInfo task={selectedLink} edit={openTask} />}
+            movePanel={
+              moving && (
+                <MovePanel
+                  key={team.panel.task.id}
+                  task={team.panel.task}
+                  done={(task) => {
+                    leaveLinks()
+                    go(task)
+                  }}
+                />
+              )
+            }
+            links={links}
+            weekend={weekend}
+            returnLabel={
+              dayFocus
+                ? 'Revenir aux tâches du jour'
+                : focused
+                  ? 'Revenir aux tâches de la semaine'
+                  : 'Revenir au récapitulatif'
+            }
+            choose={chooseLinked}
+            close={leaveLinks}
+          >
+            {linkedMonth && (
               <MonthGrid
-                start={start}
-                tasks={visible}
+                start={linkStart}
+                tasks={linkTasks}
                 weekend={weekend}
-                selection={selection}
-                select={select}
-              />
-            ) : (
-              <SemesterGrid
-                sidebar={sidebar}
-                weekFocus={weekFocus}
-                start={start}
-                end={end}
-                tasks={filtered}
-                weekend={weekend}
-                date={date}
-                setDate={(next) => {
-                  setTaskId(null)
-                  setWeekFocus(true)
-                  setDate(next)
+                selection={{ taskId: selectedTaskId }}
+                chainIds={chainIds}
+                links={links}
+                select={(next) => {
+                  if (next.taskId != null) chooseLinked(tasks.find((t) => t.id === next.taskId))
+                  else {
+                    leaveLinks()
+                    select(next)
+                  }
                 }}
               />
             )}
-          </div>
-          {(grid || weekly) && <div className="daily-sidebar">{sidebar}</div>}
-        </div>
-        {grid && !team && !visible.length && (
-          <p className="empty timeline-empty">Aucun créneau pour cette période et ces filtres.</p>
+          </LinkedTasks>
         )}
-        <PlanningLegend />
+        <div hidden={linked}>
+          <div
+            className={
+              grid || weekly ? 'calendar-layout with-detail daily-layout' : 'calendar-layout'
+            }
+          >
+            <div className="calendar-content">
+              {weekly ? (
+                <WeekGrid
+                  start={start}
+                  visible={visible}
+                  weekend={weekend}
+                  selection={selection}
+                  select={select}
+                  propose={propose}
+                />
+              ) : grid ? (
+                <MonthGrid
+                  start={start}
+                  tasks={visible}
+                  weekend={weekend}
+                  selection={selection}
+                  select={select}
+                />
+              ) : (
+                <SemesterGrid
+                  sidebar={sidebar}
+                  weekFocus={weekFocus}
+                  start={start}
+                  end={end}
+                  tasks={filtered}
+                  weekend={weekend}
+                  date={date}
+                  setDate={(next) => {
+                    setTaskId(null)
+                    setWeekFocus(true)
+                    setDate(next)
+                  }}
+                />
+              )}
+            </div>
+            {(grid || weekly) && <div className="daily-sidebar">{sidebar}</div>}
+          </div>
+          {grid && !team && !visible.length && (
+            <p className="empty timeline-empty">Aucun créneau pour cette période et ces filtres.</p>
+          )}
+          <PlanningLegend />
+        </div>
       </section>
-      {team && <TeamDialogs month={month} go={go} />}
+      {team && <TeamDialogs month={month} />}
       {proposal && (
         <Dialog
           title="Confirmer la modification"

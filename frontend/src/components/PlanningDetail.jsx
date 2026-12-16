@@ -23,7 +23,7 @@ function dateLabel(date, format) {
   return label[0].toUpperCase() + label.slice(1)
 }
 
-function TaskInfo({ task, edit }) {
+export function TaskInfo({ task, edit }) {
   const team = useTeam()
   const end = taskEnd(task)
   const TypeIcon = task.experimental ? FlaskConical : ClipboardList
@@ -188,12 +188,9 @@ export function PlanningDetail({
             )}
             <TaskGroups tasks={daily} Heading="h4">
               {(item) => (
-                <PersonalCard
-                  key={item.id}
-                  task={item}
-                  daily
-                  onOpen={() => select({ day, taskId: item.id })}
-                />
+                <React.Fragment key={item.id}>
+                  <PersonalCard task={item} daily onOpen={() => select({ day, taskId: item.id })} />
+                </React.Fragment>
               )}
             </TaskGroups>
           </div>

@@ -1,5 +1,25 @@
 import { it, expect } from 'vitest'
-import { monthWeeks, weekBars } from './month.js'
+import { monthConnections, monthRange, monthWeeks, weekBars } from './month.js'
+it('garde un seul mois et propose le saut entre décembre et janvier dans les deux sens', () => {
+  const tasks = [
+    { id: 3, scheduledDate: '2026-12-07' },
+    { id: 7, scheduledDate: '2027-01-04' },
+  ]
+  const links = [{ from: 3, to: 7, gap: 4, flexible: false }]
+  for (const [month, forward, id] of [
+    ['2026-12', true, 7],
+    ['2027-01', false, 3],
+  ]) {
+    const range = monthRange(month + '-01')
+    const jumps = monthConnections(tasks, links, new Set([3, 7]), range)
+    expect(jumps).toMatchObject([{ forward, other: { id }, gap: 4 }])
+    expect(
+      weekBars(monthWeeks(range.first).flat(), month, tasks).map((b) => b.task.id),
+    ).not.toContain(id)
+  }
+  expect(monthConnections(tasks, links, new Set([8]), monthRange('2026-12-01'))).toEqual([])
+})
+
 it('regroupe deux jours et réserve la ligne en cas de chevauchement', () => {
   const week = monthWeeks('2026-12-01')[2]
   const bars = weekBars(week, '2026-12', [
@@ -35,4 +55,18 @@ it('affiche six semaines et masque les week-ends sans ligne vide', () => {
   expect(weekdays).toHaveLength(5)
   expect(weekdays[0]).toHaveLength(5)
   expect(weekdays[0][0]).toBe('2026-03-02')
+})
+
+it('garde les deux barres dans le mois sans saut entre semaines', () => {
+  const tasks = [
+    { id: 1, scheduledDate: '2027-03-12' },
+    { id: 2, scheduledDate: '2027-03-18' },
+  ]
+  const range = monthRange('2027-03-12')
+  expect(monthConnections(tasks, [{ from: 1, to: 2, gap: 6 }], new Set([1, 2]), range)).toEqual([])
+  expect(
+    monthWeeks(range.first)
+      .flatMap((week) => weekBars(week, null, tasks))
+      .map((b) => b.task.id),
+  ).toEqual([1, 2])
 })
