@@ -9,6 +9,7 @@ import java.time.LocalDate;
 /**
  * Data received to create or replace a task.
  * An omitted status or min staff takes its default value (CREATED, 1).
+ * The project is optional; if given, it must exist (404 otherwise).
  */
 public record TaskRequest(
         @NotBlank @Size(max = 255) String name,
@@ -17,4 +18,5 @@ public record TaskRequest(
         @Positive Double estimatedDurationDays,
         LocalDate scheduledDate,
         Task.Status status,
-        @Min(1) Integer minStaff) {}
+        @Min(1) Integer minStaff,
+        Long projectId) {}

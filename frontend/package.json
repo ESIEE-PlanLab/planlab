@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "typecheck": "tsc",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage --coverage.reporter=lcov --coverage.reporter=text",
     "format": "prettier --write .",
@@ -22,9 +23,12 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint-config-prettier": "^10.2.0",
     "prettier": "^3.10.2",
+    "typescript": "^7.0.2",
     "vite": "^7.0.0",
     "vitest": "^5.1.2"
   }

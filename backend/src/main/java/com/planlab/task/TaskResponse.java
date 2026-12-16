@@ -11,7 +11,8 @@ public record TaskResponse(
         Double estimatedDurationDays,
         LocalDate scheduledDate,
         Task.Status status,
-        int minStaff) {
+        int minStaff,
+        Long projectId) {
 
     static TaskResponse from(Task task) {
         return new TaskResponse(
@@ -22,6 +23,7 @@ public record TaskResponse(
                 task.getEstimatedDurationDays(),
                 task.getScheduledDate(),
                 task.getStatus(),
-                task.getMinStaff());
+                task.getMinStaff(),
+                task.getProjectId());
     }
 }

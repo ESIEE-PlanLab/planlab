@@ -1,0 +1,5 @@
+$kind: http-request
+url: "{{baseUrl}}/projects/{{projectId}}"
+method: GET
+settings: {}
+order: 2000

@@ -183,3 +183,36 @@ jobs:
       - name: Stop the stack
         if: always()
         run: docker compose down -v
+
+  # Code quality: Sonar analysis with the coverage of the backend and frontend
+  # tests. Fails if the quality gate (Sonar way) fails.
+  sonar:
+    name: sonar
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0     # full history: Sonar needs it to find the new code
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: backend-coverage
+          path: backend/target
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: frontend-coverage
+          path: frontend/coverage
+
+      # Vitest writes paths relative to frontend/ (SF:src/...), Sonar expects
+      # paths relative to the repository root (SF:frontend/src/...)
+      - name: Fix the frontend coverage paths
+        run: sed -i 's|^SF:|SF:frontend/|' frontend/coverage/lcov.info
+
+      # Configuration in sonar-project.properties
+      - uses: SonarSource/sonarqube-scan-action@v8
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: -Dsonar.qualitygate.wait=true

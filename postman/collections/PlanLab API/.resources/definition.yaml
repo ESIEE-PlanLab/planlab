@@ -4,6 +4,12 @@ description: |-
 
   Prérequis : environnement dev lancé (`plup dev`).
   `taskId` vaut 1 (une tâche du seed). « creer_une_tache » le remplace par l'id de la tâche créée.
+  `projectId` vaut 1 (un projet du seed). « creer_un_projet » le remplace par l'id du projet créé.
+
+  Projets : modifier un projet qui n'est pas ACTIVE renvoie 409 (UC20).
+  Supprimer un projet qui a des tâches renvoie 409 : le projet 1 du seed en a,
+  lancer d'abord « creer_un_projet » pour tester une suppression qui réussit (204).
 variables:
   baseUrl: http://localhost:8080/api
   taskId: "1"
+  projectId: "1"

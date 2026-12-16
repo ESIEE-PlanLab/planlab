@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import dayjs from 'dayjs'
 import {
   ArrowLeft,
@@ -14,14 +14,40 @@ import {
 import './taskDetail.css'
 import { tasksOnDay, taskEnd, taskType } from '../tasks.js'
 import { Status } from './Status.jsx'
+import { PROJECT_UNAVAILABLE } from '../services/project/project.constants.ts'
+import { projectService } from '../services/project/project.service.ts'
 
 function dateLabel(date, format) {
   const label = dayjs(date).locale('fr').format(format)
   return label[0].toUpperCase() + label.slice(1)
 }
 
+/** Nom du projet de la tâche, chargé depuis l'API (la tâche ne contient que son id). */
+function useProjectName(projectId) {
+  const [name, setName] = useState('')
+
+  useEffect(() => {
+    if (projectId == null) {
+      setName('')
+      return
+    }
+    let current = true
+    setName('Chargement…')
+    projectService
+      .get(projectId)
+      .then((project) => current && setName(project.name))
+      .catch(() => current && setName(PROJECT_UNAVAILABLE))
+    return () => {
+      current = false
+    }
+  }, [projectId])
+
+  return name
+}
+
 function TaskInfo({ task, edit }) {
   const end = taskEnd(task)
+  const projectName = useProjectName(task.projectId)
   const TypeIcon = task.experimental ? FlaskConical : ClipboardList
   return (
     <article className="task-sheet">
@@ -57,7 +83,11 @@ function TaskInfo({ task, edit }) {
               <Folder size={16} />
               Projet
             </dt>
-            <dd className="missing-project">Non renseigné</dd>
+            {projectName ? (
+              <dd>{projectName}</dd>
+            ) : (
+              <dd className="missing-project">Non renseigné</dd>
+            )}
           </div>
           <div>
             <dt>

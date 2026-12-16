@@ -1,6 +1,8 @@
 import React from 'react'
 import logo from '../assets/emgcu.png'
-export function Header() {
+
+/** Bandeau du haut. `page` est la page affichée, `onNavigate(page)` change de page. */
+export function Header({ page, onNavigate }) {
   return (
     <header className="topbar">
       <div className="top-inner">
@@ -9,10 +11,16 @@ export function Header() {
           PlanLab
         </span>
         <nav aria-label="Navigation principale">
-          <button aria-current="page" onClick={() => window.scrollTo(0, 0)}>
+          <button
+            aria-current={page === 'planning' ? 'page' : undefined}
+            onClick={() => onNavigate('planning')}
+          >
             Planning
           </button>
-          <button disabled title="Module indisponible">
+          <button
+            aria-current={page === 'projects' || page === 'project-create' ? 'page' : undefined}
+            onClick={() => onNavigate('projects')}
+          >
             Projets
           </button>
         </nav>
