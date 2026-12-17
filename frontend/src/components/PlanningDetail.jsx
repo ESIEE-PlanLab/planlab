@@ -14,8 +14,10 @@ import {
 import './taskDetail.css'
 import { tasksOnDay, taskEnd, taskType } from '../tasks.js'
 import { Status } from './Status.jsx'
+import { PersonalCard, TaskGroups } from './TaskGroups.jsx'
+import { Actions, useTeam, useProjectService } from './Team.jsx'
+import { conflicts } from '../experimental.js'
 import { PROJECT_UNAVAILABLE } from '../services/project/project.constants.ts'
-import { projectService } from '../services/project/project.service.ts'
 
 function dateLabel(date, format) {
   const label = dayjs(date).locale('fr').format(format)
@@ -24,6 +26,7 @@ function dateLabel(date, format) {
 
 /** Nom du projet de la tâche, chargé depuis l'API (la tâche ne contient que son id). */
 function useProjectName(projectId) {
+  const projectService = useProjectService()
   const [name, setName] = useState('')
 
   useEffect(() => {
@@ -40,12 +43,13 @@ function useProjectName(projectId) {
     return () => {
       current = false
     }
-  }, [projectId])
+  }, [projectId, projectService])
 
   return name
 }
 
-function TaskInfo({ task, edit }) {
+export function TaskInfo({ task, edit }) {
+  const team = useTeam()
   const end = taskEnd(task)
   const projectName = useProjectName(task.projectId)
   const TypeIcon = task.experimental ? FlaskConical : ClipboardList
@@ -60,22 +64,26 @@ function TaskInfo({ task, edit }) {
         <h3>{task.name}</h3>
       </header>
       <div className="task-body">
-        <div className="task-period">
-          <time dateTime={task.scheduledDate} className="date-stamp">
-            <span>{dateLabel(task.scheduledDate, 'MMM').replace('.', '')}</span>
-            <strong>{dateLabel(task.scheduledDate, 'D')}</strong>
-          </time>
-          <div>
-            <small>{end === task.scheduledDate ? 'Date prévue' : 'Période prévue'}</small>
-            <p>
-              {end === task.scheduledDate
-                ? dateLabel(task.scheduledDate, 'dddd D MMMM YYYY')
-                : dateLabel(task.scheduledDate, 'D MMM YYYY') +
-                  ' – ' +
-                  dateLabel(end, 'D MMM YYYY')}
-            </p>
+        {task.scheduledDate ? (
+          <div className="task-period">
+            <time dateTime={task.scheduledDate} className="date-stamp">
+              <span>{dateLabel(task.scheduledDate, 'MMM').replace('.', '')}</span>
+              <strong>{dateLabel(task.scheduledDate, 'D')}</strong>
+            </time>
+            <div>
+              <small>{end === task.scheduledDate ? 'Date prévue' : 'Période prévue'}</small>
+              <p>
+                {end === task.scheduledDate
+                  ? dateLabel(task.scheduledDate, 'dddd D MMMM YYYY')
+                  : dateLabel(task.scheduledDate, 'D MMM YYYY') +
+                    ' – ' +
+                    dateLabel(end, 'D MMM YYYY')}
+              </p>
+            </div>
           </div>
-        </div>
+        ) : (
+          <p>À planifier</p>
+        )}
         {task.description && <p className="task-description">{task.description}</p>}
         <dl>
           <div>
@@ -86,7 +94,7 @@ function TaskInfo({ task, edit }) {
             {projectName ? (
               <dd>{projectName}</dd>
             ) : (
-              <dd className="missing-project">Non renseigné</dd>
+              <dd className="missing-project">{team?.meta(task).project || 'Non renseigné'}</dd>
             )}
           </div>
           <div>
@@ -110,7 +118,24 @@ function TaskInfo({ task, edit }) {
             </dd>
           </div>
         </dl>
-        {task.status !== 'ARCHIVED' && (
+        {task.prerequisiteNames && (
+          <>
+            {task.experimental && <p>Équipement requis · {task.equipment || 'Non renseigné'}</p>}
+            <p>
+              {task.prerequisiteNames.length > 1 ? 'Tâches préalables' : 'Tâche préalable'} ·{' '}
+              {task.prerequisiteNames.join(', ') || 'Aucune'}
+            </p>
+          </>
+        )}
+        {team?.meta(task).equipment && <p>Équipement · {team.meta(task).equipment}</p>}
+        {team &&
+          conflicts(task, team.active, team.data.details).map((w) => (
+            <p className="exp-warning" key={w}>
+              {w}
+            </p>
+          ))}
+        <Actions task={task} />
+        {edit && (!team || team.admin) && task.status !== 'ARCHIVED' && (
           <button className="button primary small" onClick={() => edit(task)}>
             <Pencil size={15} /> Modifier la tâche
           </button>
@@ -120,13 +145,25 @@ function TaskInfo({ task, edit }) {
   )
 }
 
-export function PlanningDetail({ day, task, tasks, select, close, edit, filtered }) {
+export function PlanningDetail({
+  day,
+  task,
+  tasks,
+  select,
+  close,
+  edit,
+  filtered,
+  pinned = false,
+  returnLabel,
+}) {
   const heading = useRef(null)
+  const team = useTeam()
   const daily = tasksOnDay(tasks, day)
   useEffect(() => {
+    if (pinned) return
     heading.current.focus({ preventScroll: true })
     heading.current.closest('aside').scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }, [day, task?.id])
+  }, [day, task?.id, pinned])
   return (
     <aside
       className={task ? 'planning-detail task-panel' : 'planning-detail day-panel'}
@@ -135,25 +172,29 @@ export function PlanningDetail({ day, task, tasks, select, close, edit, filtered
         if (e.key === 'Escape') close()
       }}
     >
-      <div className="detail-heading">
-        {task && (
-          <h2 id="detail-title" ref={heading} tabIndex={-1}>
-            Détail de la tâche
-          </h2>
-        )}
-        <button className="detail-return" onClick={close}>
-          <ArrowLeft size={14} />
-          Revenir au planning
-        </button>
-      </div>
+      {(!pinned || task || returnLabel) && (
+        <div className="detail-heading">
+          {task && (
+            <h2 id="detail-title" ref={heading} tabIndex={-1}>
+              Détail de la tâche
+            </h2>
+          )}
+          <button className="detail-return" onClick={close}>
+            <ArrowLeft size={14} />
+            {returnLabel ?? 'Revenir au planning'}
+          </button>
+        </div>
+      )}
       {task ? (
         <>
           <TaskInfo task={task} edit={edit} />
-          <button className="day-link" onClick={() => select({ day })}>
-            <CalendarDays size={16} />
-            Voir les tâches du {dateLabel(day, 'D MMMM')}
-            <ChevronRight size={16} />
-          </button>
+          {!pinned && (
+            <button className="day-link" onClick={() => select({ day })}>
+              <CalendarDays size={16} />
+              Voir les tâches du {dateLabel(day, 'D MMMM')}
+              <ChevronRight size={16} />
+            </button>
+          )}
         </>
       ) : (
         <>
@@ -184,37 +225,23 @@ export function PlanningDetail({ day, task, tasks, select, close, edit, filtered
                   : 'Aucune tâche prévue ce jour-là.'}
               </p>
             )}
-            {daily.map((item) => (
-              <button
-                key={item.id}
-                className="day-entry"
-                onClick={() => select({ day, taskId: item.id })}
-              >
-                <span className="task-category">
-                  {item.experimental ? <FlaskConical size={16} /> : <ClipboardList size={16} />}
-                  {taskType(item)}
-                  <Status task={item} />
-                </span>
-                <span className="day-entry-title">
-                  {item.name}
-                  <ChevronRight size={17} />
-                </span>
-                <span className="staff">
-                  <Users size={16} /> Effectif minimum{' '}
-                  <strong>
-                    {item.minStaff} {item.minStaff === 1 ? 'personne' : 'personnes'}
-                  </strong>
-                </span>
-              </button>
-            ))}
+            <TaskGroups tasks={daily} Heading="h4">
+              {(item) => (
+                <React.Fragment key={item.id}>
+                  <PersonalCard task={item} daily onOpen={() => select({ day, taskId: item.id })} />
+                </React.Fragment>
+              )}
+            </TaskGroups>
           </div>
-          <section className="day-load">
-            <Users size={17} aria-hidden="true" />
-            <div>
-              <h3>Charge de l’équipe</h3>
-              <p>Mobilisation et capacité indisponibles. Surcharge indéterminée.</p>
-            </div>
-          </section>
+          {!team && (
+            <section className="day-load">
+              <Users size={17} aria-hidden="true" />
+              <div>
+                <h3>Charge de l’équipe</h3>
+                <p>Mobilisation et capacité indisponibles. Surcharge indéterminée.</p>
+              </div>
+            </section>
+          )}
         </>
       )}
     </aside>

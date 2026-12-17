@@ -164,7 +164,7 @@ class ProjectApiIT extends AbstractIntegrationTest {
 
         mvc.perform(post("/api/tasks")
                         .contentType(APPLICATION_JSON)
-                        .content("{\"name\": \"Task\", \"projectId\": " + project.getId() + "}"))
+                        .content("{\"name\": \"Task\", \"description\": \"Text\", \"activityType\": \"Maintenance\", \"projectId\": " + project.getId() + "}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.projectId").value(project.getId()));
     }
@@ -172,7 +172,7 @@ class ProjectApiIT extends AbstractIntegrationTest {
     @Test
     void refusesATaskInAnUnknownProject() throws Exception {
         mvc.perform(post("/api/tasks").contentType(APPLICATION_JSON).content("""
-                        {"name": "Task", "projectId": 999999}
+                        {"name": "Task", "description": "Text", "activityType": "Maintenance", "projectId": 999999}
                         """))
                 .andExpect(status().isNotFound());
 

@@ -18,6 +18,10 @@ services:
 
   frontend:
     container_name: planlab-dev-frontend
+    environment:
+      # Docker Desktop ne transmet pas toujours les changements de fichiers Windows à Vite.
+      CHOKIDAR_USEPOLLING: "true"
+      CHOKIDAR_INTERVAL: "500"
     build:
       context: ./frontend
       target: dev

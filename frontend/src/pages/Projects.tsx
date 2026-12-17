@@ -1,30 +1,55 @@
 import React, { useEffect, useState } from 'react'
+import { filterProjects, roleNames, projectAccess } from '../services/project/projectAccess.ts'
+import '../styles/projects.css'
+import { ProjectCreate } from './ProjectCreate.tsx'
+import { Plus } from 'lucide-react'
 import { Dialog } from '../components/Dialog.jsx'
 import { projectService } from '../services/project/project.service.ts'
 import { PROJECT_STATUSES } from '../services/project/project.constants.ts'
 import type { Project, ProjectStatus } from '../services/project/project.types.ts'
 
 interface ProjectsProps {
-  /** Appelé par le bouton "créer un projet" */
-  onCreate: () => void
+  service?: Pick<typeof projectService, 'getAll' | 'create' | 'delete'>
+  visitor?: boolean
+  onOpen: (project: Project) => void
+  createdIds: Set<number>
+  onCreated: (project: Project, warning?: string) => void
   /** Appelé après la suppression d'un projet */
   onDeleted: (project: Project) => void
 }
 
 /** Onglet Projets : liste des projets. */
-export function Projects({ onCreate, onDeleted }: ProjectsProps) {
+export function Projects({
+  service = projectService,
+  visitor = false,
+  onCreated,
+  onDeleted,
+  onOpen,
+  createdIds,
+}: ProjectsProps) {
+  const [creating, setCreating] = useState(false)
   const [projects, setProjects] = useState<Project[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<ProjectStatus | ''>('') // '' = tous les états
+  const [role, setRole] = useState('')
   const [toDelete, setToDelete] = useState<Project | null>(null) // projet à confirmer avant suppression
 
   async function load() {
     setLoading(true)
     setError('')
     try {
-      setProjects(await projectService.getAll())
+      const list = await service.getAll()
+      setProjects(
+        list.map((p) =>
+          visitor
+            ? { ...p, role: 'VISITOR' as const, canEdit: false }
+            : createdIds.has(p.id) && !p.role
+              ? { ...p, role: 'OWNER' as const }
+              : p,
+        ),
+      )
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Erreur inconnue.')
     } finally {
@@ -42,19 +67,13 @@ export function Projects({ onCreate, onDeleted }: ProjectsProps) {
     if (!toDelete) {
       return
     }
-    await projectService.delete(toDelete.id)
+    await service.delete(toDelete.id)
     setProjects(projects.filter((project) => project.id !== toDelete.id))
     onDeleted(toDelete)
   }
 
-  /** Garde un projet s'il correspond à la recherche ET au filtre d'état. */
-  function matchesFilters(project: Project): boolean {
-    const nameMatches = project.name.toLowerCase().includes(search.trim().toLowerCase())
-    const statusMatches = status === '' || project.status === status // '' = « Tous les états »
-    return nameMatches && statusMatches
-  }
-
-  const results = projects.filter(matchesFilters)
+  const results = filterProjects(projects, search, status, role)
+  const actions = results.some((p) => projectAccess(p).remove)
 
   /** Contenu du panneau : chargement, erreur, liste vide ou tableau. */
   function renderContent() {
@@ -92,28 +111,38 @@ export function Projects({ onCreate, onDeleted }: ProjectsProps) {
             <tr>
               <th>Projet</th>
               <th>État</th>
+              <th>Mon rôle</th>
               <th>Début</th>
               <th>Durée (j)</th>
-              <th>Actions</th>
+              {actions && <th>Actions</th>}
             </tr>
           </thead>
           <tbody>
             {results.map((project) => (
               <tr key={project.id}>
-                <td>{project.name}</td>
+                <td>
+                  <button className="text-button project-name" onClick={() => onOpen(project)}>
+                    {project.name}
+                  </button>
+                </td>
                 <td>
                   <span className={`status status-${project.status}`}>
                     {PROJECT_STATUSES[project.status]}
                   </span>
                 </td>
+                <td>{project.role ? roleNames[project.role] : 'Non renseigné'}</td>
                 <td>{new Date(project.startedDate).toLocaleDateString('fr-FR')}</td>
                 {/* « ?? » : affiche « — » si la durée est null */}
                 <td>{project.estimatedDurationDays ?? '—'}</td>
-                <td>
-                  <button className="text-button danger" onClick={() => setToDelete(project)}>
-                    Supprimer
-                  </button>
-                </td>
+                {actions && (
+                  <td>
+                    {projectAccess(project).remove && (
+                      <button className="text-button danger" onClick={() => setToDelete(project)}>
+                        Supprimer
+                      </button>
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
@@ -124,22 +153,12 @@ export function Projects({ onCreate, onDeleted }: ProjectsProps) {
 
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <h1>Projets</h1>
-          <p>Projets auxquels vous avez accès</p>
-        </div>
-        <button className="button primary" onClick={onCreate}>
-          + Créer un projet
-        </button>
-      </div>
-
-      <section className="panel">
-        <div className="panel-heading">
+      <section className="panel" aria-label="Projets accessibles">
+        <div className="panel-heading project-filters">
           <input
             type="search"
-            aria-label="Rechercher un projet"
-            placeholder="Rechercher un projet"
+            aria-label="Rechercher par nom"
+            placeholder="Rechercher par nom"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -156,11 +175,47 @@ export function Projects({ onCreate, onDeleted }: ProjectsProps) {
               </option>
             ))}
           </select>
+          <select
+            aria-label="Filtrer par rôle"
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+          >
+            <option value="">Tous les rôles</option>
+            {Object.entries(roleNames).map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+            <option value="UNKNOWN">Non renseigné</option>
+          </select>
+          {!visitor && (
+            <button
+              className="button primary"
+              onClick={() => setCreating(true)}
+              disabled={loading}
+              aria-haspopup="dialog"
+            >
+              <Plus size={16} />
+              Créer un projet
+            </button>
+          )}
         </div>
 
         {renderContent()}
       </section>
 
+      {!visitor && creating && (
+        <ProjectCreate
+          service={service}
+          projects={projects}
+          onCancel={() => setCreating(false)}
+          onCreated={(project, warning) => {
+            setProjects((list) => [...list, { ...project, role: project.role ?? 'OWNER' }])
+            setError('')
+            onCreated(project, warning)
+          }}
+        />
+      )}
       {toDelete && (
         <Dialog
           title={`Supprimer le projet « ${toDelete.name} » ?`}

@@ -9,7 +9,12 @@ export const STATUSES = {
 export function displayStatus(task) {
   return task.status === 'CREATED' && !task.experimental ? 'TODO' : task.status
 }
-export const PLANNING_STATUSES = { ...STATUSES, TODO: 'À faire' }
+export const PLANNING_STATUSES = {
+  ...STATUSES,
+  TODO: 'À faire',
+  RUNNING: 'En cours',
+  REFUSED: 'Refusée',
+}
 export const PLANNING_LEGEND = {
   CREATED: STATUSES.CREATED,
   VALIDATED: STATUSES.VALIDATED,

@@ -18,7 +18,7 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-.planning-detail .detail-return {
+:is(.planning-detail, .task-summary) .detail-return {
   color: #d5e7ee;
   background: transparent;
   padding: 3px 0;
@@ -26,13 +26,16 @@
   gap: 7px;
   font-weight: 500;
 }
-.planning-detail .detail-return:hover {
+:is(.planning-detail, .task-summary) .detail-return:hover {
   background: transparent;
   color: white;
   text-decoration: underline;
 }
-.planning-detail .detail-return:focus-visible {
+:is(.planning-detail, .task-summary) .detail-return:focus-visible {
   outline-color: white;
+}
+.task-summary .detail-return {
+  margin-bottom: 12px;
 }
 .task-hero {
   padding: 18px var(--inset) 22px;
@@ -168,33 +171,6 @@
 }
 .day-link svg:last-child {
   margin-left: auto;
-}
-@media (min-width: 960px) {
-  .calendar-layout:not(.with-detail) .task-sheet {
-    display: grid;
-    grid-template-columns: 1fr 2fr;
-  }
-  .calendar-layout:not(.with-detail) .task-panel .detail-heading {
-    background: white;
-    padding-block: 12px;
-    border-bottom: 1px solid var(--border);
-  }
-  .calendar-layout:not(.with-detail) .task-panel .detail-return {
-    color: var(--teal);
-    outline-color: var(--teal);
-  }
-  .calendar-layout:not(.with-detail) .task-body {
-    grid-template-columns: 1fr 1fr;
-    align-items: center;
-  }
-  .calendar-layout:not(.with-detail) .task-body dl {
-    grid-column: 2;
-    grid-row: 1/3;
-    border: 0;
-  }
-  .calendar-layout:not(.with-detail) .task-body .button {
-    grid-column: 1/-1;
-  }
 }
 
 .day-hero {

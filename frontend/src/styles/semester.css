@@ -1,93 +1,241 @@
-.semester-grid {
+.semester-layout {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(12px, 1.3vw, 20px) clamp(14px, 1.9vw, 30px);
+  grid-template-columns: minmax(0, 1fr) clamp(285px, 25vw, 390px);
+  gap: 16px;
+  align-items: start;
 }
-.mini-month {
-  background: white;
-  border-radius: 10px;
-  padding: clamp(10px, 1.1vw, 18px) clamp(12px, 1.4vw, 22px);
+.semester-scroll {
+  overflow: auto;
   min-width: 0;
 }
-.mini-month h3 {
-  font-size: clamp(16px, 1.4vw, 20px);
-  font-weight: 600;
-  line-height: 1.3;
-  margin-bottom: 5px;
+.semester-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  min-width: 320px;
 }
-.mini-month h3::first-letter {
+.semester-month,
+.semester-sidebar {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  min-width: 0;
+}
+.semester-month {
+  padding: 10px;
+}
+.semester-month h3 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 3px 6px 10px;
+}
+.semester-month h3::first-letter {
   text-transform: uppercase;
 }
-.mini-month table {
+.semester-week {
+  display: grid;
+  grid-template-columns: 36px 1fr minmax(24px, auto);
+  align-items: center;
   width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
+  background: white;
   color: var(--muted);
+  gap: 10px;
+  text-align: left;
+  border: 0;
+  border-top: 1px solid #edf0f3;
+  padding: 0 6px;
+  min-height: clamp(32px, 3.8vh, 40px);
+  font-size: 13px;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
-.mini-month th,
-.mini-month td {
-  font-size: clamp(12px, 1vw, 14px);
-  padding: 1px 3px;
-  text-align: left;
-}
-.mini-month th {
-  font-weight: 600;
-  padding: 3px 8px;
-}
-:where(.mini-month) button {
-  position: relative;
-  width: 100%;
-  text-align: left;
-  background-color: transparent;
-  border: 0;
-  border-radius: 5px;
-  font: inherit;
-  color: inherit;
-  padding: 1px 5px;
-  min-height: clamp(21px, 3.3vh, 33px);
-}
-.mini-month button.has-activity {
+.semester-week b {
+  color: var(--navy);
+  font-size: 13px;
   font-weight: 600;
 }
-.mini-month .day-markers {
-  position: absolute;
-  inset: auto 0 0;
+.semester-week[aria-current='date'] b {
+  color: var(--teal);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.semester-week:hover {
+  background: #f1f7f6;
+}
+.semester-week[aria-pressed='true'] {
+  background: var(--mint);
+  border-radius: 7px;
+  box-shadow: inset 3px 0 var(--teal);
+  color: var(--navy);
+  font-weight: 600;
+  border-color: transparent;
+}
+.semester-bars {
   display: flex;
   gap: 2px;
+  height: 8px;
+  background: #f0f3f6;
+  border-radius: 6px;
+  overflow: hidden;
 }
-.day-markers i {
-  flex: 1;
-  height: 3px;
+.semester-bars i {
+  min-width: 2px;
+  border-radius: 3px;
   background: currentColor;
-  border-radius: 2px;
 }
-.mini-month button:hover,
-.mini-month button[aria-pressed='true'] {
-  box-shadow: inset 0 0 0 2px var(--teal);
+.week-total {
+  text-align: center;
+  font-weight: 600;
 }
-@media (max-width: 950px) {
-  .mini-month th,
-  .mini-month td {
-    padding: 1px;
-  }
-  .mini-month th {
-    padding-left: 4px;
-  }
-  .mini-month button {
-    padding-inline: 3px;
-  }
+.semester-sidebar {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  --inset: 18px;
+  box-shadow: 0 5px 18px #16283d09;
 }
-@media (max-width: 759px) {
+.semester-sidebar .task-hero {
+  color: white;
+  padding: 18px;
+  flex: none;
+}
+.semester-sidebar header span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #ceeee5;
+  font-size: 14px;
+  font-weight: 600;
+}
+.semester-sidebar h2 {
+  color: white;
+  font-size: 20px;
+  margin-top: 6px;
+  line-height: 1.3;
+}
+.semester-list {
+  overflow-y: auto;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.semester-list h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.semester-list details {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font-size: 13px;
+  color: var(--muted);
+  min-width: 0;
+}
+.semester-list details:hover,
+.semester-list details[open] {
+  border-color: var(--teal);
+}
+.semester-list summary {
+  display: grid;
+  gap: 8px;
+  cursor: pointer;
+  padding: 12px;
+  list-style: none;
+}
+.semester-list summary strong,
+.semester-dates,
+.semester-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.semester-dates,
+.semester-meta {
+  flex-wrap: wrap;
+}
+.semester-dates b {
+  color: var(--navy);
+  background: #f0f4f8;
+  border-radius: 6px;
+  padding: 3px 7px;
+  font-weight: 600;
+}
+.semester-meta {
+  font-size: 12px;
+}
+.semester-list summary strong {
+  font-size: 15px;
+  color: var(--navy);
+  font-weight: 600;
+}
+.semester-list summary svg {
+  flex-shrink: 0;
+  color: var(--teal);
+}
+.semester-list details[open] summary svg {
+  transform: rotate(180deg);
+}
+.semester-info {
+  padding: 12px;
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: 10px;
+}
+.semester-info b {
+  float: right;
+  color: var(--navy);
+}
+.semester-list .day-empty {
+  font-size: 14px;
+  color: var(--muted);
+}
+@media (max-width: 1100px) {
+  .semester-layout {
+    grid-template-columns: minmax(0, 1fr) 260px;
+    gap: 10px;
+  }
   .semester-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .semester-month {
+    padding: 6px;
+  }
+  .semester-week {
+    font-size: 12px;
+    gap: 6px;
+    grid-template-columns: 30px 1fr minmax(18px, auto);
+  }
+  .semester-list {
+    padding: 10px;
   }
 }
-@media (max-width: 510px) {
-  .semester-grid {
-    grid-template-columns: 1fr;
+@media (max-width: 650px) {
+  .semester-layout {
+    grid-template-columns: minmax(0, 1fr) min(48%, 235px);
+    gap: 6px;
   }
-  .mini-month button {
-    min-height: 32px;
+  .semester-scroll {
+    scroll-snap-type: x proximity;
+  }
+  .semester-month {
+    scroll-snap-align: start;
+  }
+  .semester-sidebar .task-hero,
+  .semester-list,
+  .semester-list summary {
+    padding: 8px;
+  }
+  .semester-sidebar h2 {
+    font-size: 16px;
+  }
+  .semester-list h3,
+  .semester-list summary strong {
+    font-size: 13px;
+  }
+  .semester-list .button {
+    white-space: normal;
+    padding: 5px;
   }
 }
