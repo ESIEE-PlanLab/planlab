@@ -1,4 +1,9 @@
-TRUNCATE task_link, task, project RESTART IDENTITY CASCADE;
+-- PlanLab | Données de test du prototype (profil dev uniquement).
+-- Script Flyway répétable : relancé à chaque modification de son contenu.
+-- Les tables de référence (project_role) viennent des migrations et ne sont pas vidées.
+-- Tous les comptes ont le mot de passe PlanLab#2027 (règles de IU_7 respectées).
+
+TRUNCATE task_link, task_assignment, project_member, task, project, app_user RESTART IDENTITY CASCADE;
 
 DO $prototype$
   DECLARE
@@ -8,8 +13,42 @@ DO $prototype$
     historique bigint;
     pause bigint;
     archives bigint;
+    pont bigint;
     jour date := CURRENT_DATE;
+    mdp CONSTANT text := '$2a$10$Q44HRDR13qAcj7zFKZEOpeyY0qXhHusFl0zfbMSFhjDpZYnxRn/nm';
+    alice bigint;
+    bruno bigint;
+    chloe bigint;
+    david bigint;
+    emma bigint;
+    farid bigint;
+    gaelle bigint;
+    hugo bigint;
   BEGIN
+    -- Rôles globaux : administratrice, responsable de l'équipe technique, membres de l'équipe technique.
+    INSERT INTO app_user (email, password_hash, last_name, first_name, is_admin)
+    VALUES ('alice.martin@planlab.fr', mdp, 'Martin', 'Alice', true) RETURNING id INTO alice;
+    INSERT INTO app_user (email, password_hash, last_name, first_name, is_technical, is_tech_manager)
+    VALUES ('bruno.petit@planlab.fr', mdp, 'Petit', 'Bruno', true, true) RETURNING id INTO bruno;
+    INSERT INTO app_user (email, password_hash, last_name, first_name, is_technical)
+    VALUES ('chloe.durand@planlab.fr', mdp, 'Durand', 'Chloé', true) RETURNING id INTO chloe;
+    INSERT INTO app_user (email, password_hash, last_name, first_name, is_technical)
+    VALUES ('david.leroy@planlab.fr', mdp, 'Leroy', 'David', true) RETURNING id INTO david;
+    -- Chercheurs : leur rôle dépend du projet (porteur, gestionnaire, collaborateur, visiteur).
+    INSERT INTO app_user (email, password_hash, last_name, first_name)
+    VALUES ('emma.roux@planlab.fr', mdp, 'Roux', 'Emma') RETURNING id INTO emma;
+    INSERT INTO app_user (email, password_hash, last_name, first_name)
+    VALUES ('farid.benali@planlab.fr', mdp, 'Benali', 'Farid') RETURNING id INTO farid;
+    INSERT INTO app_user (email, password_hash, last_name, first_name)
+    VALUES ('gaelle.moreau@planlab.fr', mdp, 'Moreau', 'Gaëlle') RETURNING id INTO gaelle;
+    INSERT INTO app_user (email, password_hash, last_name, first_name)
+    VALUES ('hugo.lefebvre@planlab.fr', mdp, 'Lefebvre', 'Hugo') RETURNING id INTO hugo;
+    -- Comptes qui ne peuvent pas se connecter : stage terminé, compte désactivé.
+    INSERT INTO app_user (email, password_hash, last_name, first_name, is_technical, arrival_date, departure_date)
+    VALUES ('ines.garnier@planlab.fr', mdp, 'Garnier', 'Inès', true, jour - 180, jour - 30);
+    INSERT INTO app_user (email, password_hash, last_name, first_name, is_active)
+    VALUES ('julien.bonnet@planlab.fr', mdp, 'Bonnet', 'Julien', false);
+
     INSERT INTO project (name, description, started_date, estimated_duration_days)
     VALUES ('Béton bas carbone', 'Comparer trois formulations de béton à faible empreinte carbone.', '2027-01-01', 181)
     RETURNING id INTO beton;
@@ -29,7 +68,27 @@ DO $prototype$
     VALUES ('Corrosion', 'Campagne archivée.', 'ARCHIVED', '2026-01-01', 90)
     RETURNING id INTO archives;
     INSERT INTO project (name, description, started_date)
-    VALUES ('Pont expérimental', 'Projet sans tâche pour tester l’état vide.', jour);
+    VALUES ('Pont expérimental', 'Projet sans tâche pour tester l’état vide.', jour)
+    RETURNING id INTO pont;
+
+    -- Rôles dans les projets. Chaque projet a un porteur (OWNER).
+    INSERT INTO project_member (user_id, project_id, role_id)
+    SELECT membre.utilisateur, membre.projet, r.id
+    FROM (VALUES
+            (emma, beton, 'OWNER'),
+            (farid, beton, 'MANAGER'),
+            (gaelle, beton, 'COLLABORATOR'),
+            (hugo, beton, 'VISITOR'),
+            (farid, labo, 'OWNER'),
+            (emma, labo, 'COLLABORATOR'),
+            (farid, suivi, 'OWNER'),
+            (gaelle, suivi, 'MANAGER'),
+            (hugo, pause, 'OWNER'),
+            (hugo, historique, 'OWNER'),
+            (hugo, archives, 'OWNER'),
+            (emma, pont, 'OWNER')
+         ) AS membre(utilisateur, projet, role)
+           JOIN project_role r ON r.name = membre.role;
 
     -- Mars 2027. Le 12, les deux interventions représentent 2 + 5 × 0,5 = 4,5
     -- journées-personnes. La surcharge dépend de la capacité définie dans le front.
@@ -98,5 +157,22 @@ DO $prototype$
          ) AS lien(projet, avant, apres, delai)
            JOIN task a ON a.project_id = lien.projet AND a.name = lien.avant
            JOIN task b ON b.project_id = lien.projet AND b.name = lien.apres;
+
+    -- Affectations aux tâches expérimentales acceptées (TE_5). « Coulage béton » reste à affecter.
+    INSERT INTO task_assignment (user_id, task_id)
+    SELECT affectation.technicien, t.id
+    FROM (VALUES
+            (chloe, beton, 'Calibrage'),
+            (chloe, beton, 'Essai de flexion'),
+            (david, beton, 'Essai de flexion'),
+            (chloe, beton, 'Mesure de la porosité'),
+            (david, beton, 'Mesure de la porosité'),
+            (chloe, labo, 'Compression des cylindres à 28 jours'),
+            (david, labo, 'Compression des cylindres à 28 jours'),
+            (david, suivi, 'Inspection de la presse'),
+            (chloe, pause, 'Installation du banc'),
+            (david, pause, 'Installation du banc')
+         ) AS affectation(technicien, projet, tache)
+           JOIN task t ON t.project_id = affectation.projet AND t.name = affectation.tache;
   END
 $prototype$;

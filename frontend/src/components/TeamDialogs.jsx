@@ -13,10 +13,11 @@ const local = (
 )
 
 function Assignment({ task, swap }) {
-  const { data, meta, change, close, open } = useTeam()
+  const { data, meta, close, open, assign, exchange, actor, local: simulation } = useTeam()
   const staff = meta(task).staff || []
   const [chosen, setChosen] = useState(staff)
-  const [out, setOut] = useState(staff[0])
+  // Avec le serveur, seul le technicien connecté cède sa place (T_4).
+  const [out, setOut] = useState(!simulation && staff.includes(actor.name) ? actor.name : staff[0])
   const available = (p) =>
     !absent(data.absences, p, task.scheduledDate, taskEnd(task)) && !teamBusy(p)
   const { active } = useTeam()
@@ -38,30 +39,32 @@ function Assignment({ task, swap }) {
       title={swap ? 'Échanger une intervention' : 'Affecter les techniciens'}
       onClose={close}
       submitLabel={swap ? 'Valider l’échange' : 'Enregistrer l’affectation'}
-      onSave={({ person }) => {
+      onSave={async ({ person }) => {
         if (swap && !candidates.includes(person)) throw Error('Choisissez un collègue disponible.')
         if (!swap && count < task.minStaff) throw Error('Effectif disponible insuffisant.')
-        const next = swap ? staff.map((p) => (p === out ? person : p)) : chosen
-        change(
-          task,
-          { staff: next },
-          task.name +
-            ' · ' +
-            (swap ? out + ' → ' + person : 'Affectation enregistrée pour ' + next.join(', ')),
-        )
+        if (swap) await exchange(task, out, person)
+        else await assign(task, chosen)
       }}
     >
       <strong>{task.name}</strong>
-      {local}
+      {simulation ? (
+        local
+      ) : (
+        <small>
+          L’affectation est enregistrée sur le serveur. Les absences restent sur ce navigateur.
+        </small>
+      )}
       <p>Effectif minimum · {task.minStaff}</p>
-      <button className="button" type="button" onClick={() => open('team')}>
-        Gérer les techniciens
-      </button>
+      {simulation && (
+        <button className="button" type="button" onClick={() => open('team')}>
+          Gérer les techniciens
+        </button>
+      )}
       {swap ? (
         <>
           <label>
             Technicien remplacé
-            <select value={out} onChange={(e) => setOut(e.target.value)}>
+            <select value={out} disabled={!simulation} onChange={(e) => setOut(e.target.value)}>
               {staff.map((p) => (
                 <option key={p}>{p}</option>
               ))}
@@ -288,7 +291,23 @@ export function TeamDialogs({ month }) {
     start: ['Démarrer l’intervention', 'Démarrer'],
     finish: ['Terminer l’intervention', 'Marquer comme terminée'],
   }
-  const api = name === 'validate' || name === 'finish'
+  // Statut enregistré par chaque action (TE_3, T_3). En démonstration, seuls la validation et la fin
+  // d'intervention passent par save ; le refus, la remise en attente et le démarrage restent locaux.
+  const statuses = {
+    validate: 'VALIDATED',
+    refuse: 'REFUSED',
+    restore: 'CREATED',
+    start: 'IN_PROGRESS',
+    finish: 'DONE',
+  }
+  const api = !simulation || name === 'validate' || name === 'finish'
+  const messages = {
+    validate: ' · Demande validée.',
+    refuse: ' · Demande refusée.',
+    restore: ' · Remise en attente.',
+    start: ' · Intervention démarrée.',
+    finish: ' · Intervention terminée.',
+  }
   const warnings = conflicts(task, active, data.details)
   return (
     <Dialog
@@ -299,10 +318,8 @@ export function TeamDialogs({ month }) {
         if (api) {
           if (name === 'validate' && warnings.length)
             throw Error('Vérifiez les contraintes avant de valider.')
-          await save(task, { status: name === 'validate' ? 'VALIDATED' : 'DONE' })
-          notify(
-            task.name + (name === 'validate' ? ' · Demande validée.' : ' · Intervention terminée.'),
-          )
+          await save(task, { status: statuses[name] })
+          notify(task.name + messages[name])
         } else if (name === 'start')
           change(task, { started: true }, task.name + ' · Intervention démarrée')
         else

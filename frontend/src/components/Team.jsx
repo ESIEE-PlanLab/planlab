@@ -1,5 +1,7 @@
-import React, { createContext, useContext, useState, useRef } from 'react'
+import React, { createContext, useContext, useEffect, useState, useRef } from 'react'
 import { projectService } from '../services/project/project.service.ts'
+import { tasksApi } from '../services/taskService.js'
+import { listTechnicians } from '../services/users.js'
 import { permissions, loadInputs } from '../experimental.js'
 import dayjs from 'dayjs'
 import { dailyLoad, number, formatDay, conflicts, absent, impact } from '../experimental.js'
@@ -17,10 +19,19 @@ export function PersonalScope({ children }) {
   return <Team.Provider value={null}>{children}</Team.Provider>
 }
 export const useTeam = () => useContext(Team)
+/**
+ * Contexte du planning expérimental.
+ * - En démonstration (profile.demo), tout reste dans le navigateur : équipe, affectations, absences.
+ * - Avec le serveur, les statuts, créneaux et affectations sont enregistrés par l'API ; l'équipe
+ *   technique vient de GET /users. Les absences, la fermeture du planning, les équipements, les
+ *   fenêtres et les notifications restent locales tant que le backend ne les gère pas.
+ * onReplace(task) remplace une tâche modifiée par l'API dans la liste de l'application.
+ */
 export function TeamProvider({
   children,
   tasks: source,
   save: saveServer,
+  onReplace = () => {},
   notify,
   profile,
   projects = projectService,
@@ -29,13 +40,27 @@ export function TeamProvider({
   const local = !!profile.demo
   const actor = profile
   const { manage, admin } = permissions(actor)
+  // Membres de l'équipe technique enregistrés sur le serveur : [{ id, name }]
+  const [technicians, setTechnicians] = useState([])
+  useEffect(() => {
+    if (local) return
+    let current = true
+    listTechnicians()
+      .then((list) => current && setTechnicians(list))
+      .catch(() => current && setTechnicians([]))
+    return () => {
+      current = false
+    }
+  }, [local])
+  const nameOf = (id) => technicians.find((t) => t.id === id)?.name ?? 'Technicien n° ' + id
+  const idOf = (name) => technicians.find((t) => t.name === name)?.id
   const key =
     local && profile.role === 'visitor'
       ? KEY + '.demo.visitor'
       : local
         ? KEY + '.preview'
         : KEY + '.' + profile.id
-  const [data, setData] = useState(() => {
+  const [stored, setData] = useState(() => {
     try {
       const existing = JSON.parse(localStorage.getItem(key) || 'null')
       return existing || initial
@@ -44,7 +69,9 @@ export function TeamProvider({
     }
   })
   const [panel, setPanel] = useState(null)
-  const latest = useRef(data)
+  const latest = useRef(stored)
+  // Avec le serveur, l'équipe affichée est celle des comptes techniques, pas la liste locale.
+  const data = local ? stored : { ...stored, people: technicians.map((t) => t.name) }
   const drafts = data.drafts || {}
   const tasks =
     local && actor.role !== 'visitor'
@@ -53,11 +80,21 @@ export function TeamProvider({
           ...Object.values(drafts).filter((t) => t.id < 0),
         ]
       : source
-  const meta = (t) => ({ ...data.details[t.id], ...(t.staff ? { staff: t.staff } : {}) })
+  // Affectations : noms simulés en démonstration, comptes affectés (assigneeIds) avec le serveur.
+  const meta = (t) => {
+    const details = data.details[t.id] || {}
+    return {
+      ...details,
+      project: details.project || t.projectName,
+      ...(t.staff ? { staff: t.staff } : {}),
+      ...(!local && t.assigneeIds ? { staff: t.assigneeIds.map(nameOf) } : {}),
+    }
+  }
+  // État affiché : les statuts du serveur, complétés par les choix simulés en démonstration.
   const state = (t) =>
-    t.status === 'CREATED' && meta(t).refused
+    t.status === 'REFUSED' || (t.status === 'CREATED' && meta(t).refused)
       ? 'REFUSED'
-      : t.status === 'VALIDATED' && meta(t).started
+      : t.status === 'IN_PROGRESS' || (t.status === 'VALIDATED' && meta(t).started)
         ? 'RUNNING'
         : t.status
   const active = tasks.filter((t) => state(t) !== 'REFUSED')
@@ -80,15 +117,43 @@ export function TeamProvider({
     notify(message + ' · Enregistré uniquement sur ce navigateur.')
   }
   async function save(task, fields) {
-    const rights = permissions(actor, meta(task).staff)
+    const rights = permissions(actor, meta(task).staff, task.assigneeIds)
+    // T_3 : un technicien affecté démarre une intervention validée, puis la termine.
+    const statusOnly = Object.keys(fields).length === 1 && !!fields.status
     const progress =
-      fields.status === 'DONE' && state(task) === 'RUNNING' && Object.keys(fields).length === 1
+      statusOnly &&
+      ((fields.status === 'IN_PROGRESS' && state(task) === 'VALIDATED') ||
+        (fields.status === 'DONE' && state(task) === 'RUNNING'))
     if (!manage && !(rights.progress && progress))
       throw Error('Action non autorisée pour ce profil.')
     if (!local) return saveServer(task, fields)
     const saved = { ...task, ...fields, id: task.id ?? -Date.now() }
     update({ drafts: { ...drafts, [saved.id]: saved } }, 'Intervention enregistrée · ' + saved.name)
     return saved
+  }
+  /** TE_5 : remplace les techniciens affectés (noms affichés), sur le serveur ou en simulation. */
+  async function assign(task, names) {
+    if (!manage) throw Error('Action non autorisée pour ce profil.')
+    if (local) return change(task, { staff: names }, task.name + ' · Affectation enregistrée')
+    const ids = names.map(idOf)
+    if (ids.some((id) => id == null)) throw Error('Technicien inconnu. Actualisez la page.')
+    onReplace(await tasksApi.assign(task.id, ids))
+    notify(task.name + ' · Affectation enregistrée pour ' + names.join(', '))
+  }
+  /** T_4 : le technicien connecté cède sa place à un collègue (en simulation : n'importe qui). */
+  async function exchange(task, out, name) {
+    if (local) {
+      const staff = meta(task).staff || []
+      return change(
+        task,
+        { staff: staff.map((p) => (p === out ? name : p)) },
+        task.name + ' · ' + out + ' → ' + name,
+      )
+    }
+    const id = idOf(name)
+    if (id == null) throw Error('Technicien inconnu. Actualisez la page.')
+    onReplace(await tasksApi.exchange(task.id, id))
+    notify(task.name + ' · ' + out + ' → ' + name)
   }
   function change(task, fields, message) {
     update(
@@ -111,7 +176,11 @@ export function TeamProvider({
     setData(initial)
     notify('Simulation réinitialisée. Les tâches du serveur sont inchangées.')
   }
-  const loadData = loadInputs(data.details, availability)
+  // Capacité : avec le serveur, les techniciens enregistrés moins leurs absences (locales).
+  const loadData = loadInputs(
+    data.details,
+    availability ?? (local ? null : { people: data.people, absences: data.absences }),
+  )
   const load = (date) => dailyLoad(active, date, loadData)
   return (
     <ProjectsContext.Provider value={projects}>
@@ -126,6 +195,8 @@ export function TeamProvider({
           data,
           update,
           change,
+          assign,
+          exchange,
           meta,
           load,
           loadData,
@@ -159,7 +230,12 @@ export function Actions({ task, compact = false }) {
   const { state, open, meta, late, data, manage } = team
   const status = state(task)
   const staff = meta(task).staff || []
-  const { progress } = permissions(team.actor, staff)
+  const { progress } = permissions(team.actor, staff, task.assigneeIds)
+  // T_4 : un technicien affecté peut céder sa place ; en simulation, l'administrateur aussi.
+  const assignedToMe = staff.includes(team.actor.name)
+  const canSwap = staff.length > 0 && (assignedToMe || (team.local && team.admin))
+  // TE_5 : le serveur n'accepte d'affecter qu'une tâche validée.
+  const assignable = team.local || status !== 'CREATED'
   const available = staff.filter(
     (p) => !absent(data.absences, p, task.scheduledDate, taskEnd(task)),
   )
@@ -197,12 +273,12 @@ export function Actions({ task, compact = false }) {
       )}
       {!compact && editable && (
         <>
-          {manage && (
+          {manage && assignable && (
             <button className="button" onClick={() => open('assign', task)}>
               {staff.length ? 'Ajuster l’affectation' : 'Affecter les techniciens'}
             </button>
           )}
-          {team.admin && staff.length > 0 && (
+          {canSwap && (
             <button className="button" onClick={() => open('swap', task)}>
               Échanger
             </button>

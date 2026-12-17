@@ -277,7 +277,8 @@ export function Planning({
 
   function propose(event, nextStart, nextEnd, moving = false) {
     const task = visible.find((t) => t.id === event.id)
-    if (!task || task.status === 'ARCHIVED' || (team && !team.manage)) return
+    if (!task || task.status === 'ARCHIVED' || task.canEdit === false || (team && !team.manage))
+      return
     const start = dayjs(nextStart).format(DATE)
     const end = moving
       ? taskEnd({ ...task, scheduledDate: start })
@@ -507,9 +508,8 @@ export function Planning({
             <select value={status} onChange={(event) => setStatus(event.target.value)}>
               <option value="">Tous les états</option>
               {Object.entries(PLANNING_STATUSES)
-                .filter(([k]) =>
-                  team ? !['REFUSED', 'TODO'].includes(k) : !['REFUSED', 'RUNNING'].includes(k),
-                )
+                // Les tâches refusées ne sont pas sur la grille ; « À faire » ne concerne que la gestion.
+                .filter(([k]) => (team ? !['REFUSED', 'TODO'].includes(k) : k !== 'REFUSED'))
                 .map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}

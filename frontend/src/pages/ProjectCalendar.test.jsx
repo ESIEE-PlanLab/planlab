@@ -68,3 +68,12 @@ it('permet les dépendances en gestion sans équipements ni type expérimental p
   expect(html).not.toContain('Équipement requis')
   expect(html).not.toContain('Expérimentale')
 })
+
+it('propose la création de tâches de gestion au collaborateur, sans tâche expérimentale', () => {
+  const html = renderToStaticMarkup(
+    <ProjectCalendar project={{ ...project, role: 'COLLABORATOR' }} tasks={[]} />,
+  )
+  expect(html).not.toContain('Lecture seule')
+  expect(html).toContain('Créer une tâche</button>')
+  expect(html).toContain('Collaborateur')
+})

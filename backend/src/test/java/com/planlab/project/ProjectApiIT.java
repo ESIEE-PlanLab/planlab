@@ -11,11 +11,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.planlab.AbstractIntegrationTest;
 import java.time.LocalDate;
+
+import com.planlab.AdminByDefault;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
@@ -25,6 +29,8 @@ import org.springframework.test.web.servlet.MockMvc;
  * error handling) down to the real PostgreSQL of AbstractIntegrationTest.
  */
 @AutoConfigureMockMvc
+@Import(AdminByDefault.class)
+@Sql("/test-users.sql")
 class ProjectApiIT extends AbstractIntegrationTest {
 
     @Autowired

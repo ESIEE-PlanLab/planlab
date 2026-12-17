@@ -1,8 +1,19 @@
-import { afterEach, expect, it, vi } from 'vitest'
-import { account, navigation, passwordError } from './session.js'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { account, globalRole, navigation, passwordError } from './session.js'
 import { demoWorkspace } from './demo.js'
 import { projectAccess } from './project/projectAccess.ts'
-import { sessionFetch } from './sessionFetch.ts'
+import { readSession, sessionFetch, storeSession } from './sessionFetch.ts'
+
+/** sessionStorage en mémoire : Vitest tourne sans navigateur. */
+function memoryStorage() {
+  const items = new Map()
+  return {
+    getItem: (key) => items.get(key) ?? null,
+    setItem: (key, value) => items.set(key, value),
+    removeItem: (key) => items.delete(key),
+  }
+}
+beforeEach(() => vi.stubGlobal('sessionStorage', memoryStorage()))
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
@@ -14,8 +25,31 @@ it('ne donne aucun accès à un rôle inconnu ou désactivé', () => {
   expect(() => account({ role: 'admin', active: false })).toThrow('désactivé')
   expect(() => account({ id: 1, email: 'test@example.invalid', role: 'inconnu' })).toThrow('Profil')
 })
+it('déduit le rôle global des indicateurs du compte', () => {
+  expect(globalRole({ admin: true, technical: true })).toBe('admin')
+  expect(globalRole({ technical: true, techManager: true })).toBe('manager')
+  expect(globalRole({ technical: true })).toBe('technician')
+  expect(globalRole({})).toBe('researcher')
+  expect(
+    account({ id: 5, email: 'e@planlab.fr', firstName: 'Emma', lastName: 'Roux', admin: false }),
+  ).toEqual({
+    id: 5,
+    email: 'e@planlab.fr',
+    name: 'Emma Roux',
+    firstName: 'Emma',
+    lastName: 'Roux',
+    role: 'researcher',
+  })
+})
 it('restreint les onglets techniques', () => {
-  for (const role of ['owner', 'visitor', 'technician', 'projectManager', 'collaborator'])
+  for (const role of [
+    'owner',
+    'visitor',
+    'technician',
+    'projectManager',
+    'collaborator',
+    'researcher',
+  ])
     expect(navigation(role)).toEqual(['planning', 'projects'])
   for (const role of ['manager', 'admin']) expect(navigation(role)).toContain('availability')
 })
@@ -50,34 +84,80 @@ it('demande confirmation et un nouveau mot de passe conforme', () => {
   expect(passwordError(next, next, next)).toMatch(/différent/)
   expect(passwordError('court', 'court')).toMatch(/10 caractères/)
 })
-it('envoie uniquement les identifiants et conserve le rôle renvoyé par le serveur', async () => {
-  vi.stubEnv('VITE_AUTH_ENABLED', 'true')
+it('envoie uniquement les identifiants et garde le compte pour les appels suivants', async () => {
   const { auth } = await import('./session.js')
-  const user = { role: 'technician', id: 1, email: 'test@example.invalid', name: 'Test' }
-  const fetch = vi.fn(async () => Response.json({ ...user, demo: true }))
+  const user = { id: 1, email: 'test@example.invalid', firstName: 'Test', lastName: 'Technique' }
+  const fetch = vi.fn(async () => Response.json({ ...user, technical: true, demo: true }))
   vi.stubGlobal('fetch', fetch)
-  expect(await auth.login(user.email, 'test')).toEqual(user)
+  expect(await auth.login(user.email, 'test')).toEqual({
+    ...user,
+    name: 'Test Technique',
+    role: 'technician',
+  })
   expect(fetch).toHaveBeenCalledWith(
     expect.stringMatching(/auth\/login$/),
     expect.objectContaining({
-      credentials: 'include',
+      method: 'POST',
       body: JSON.stringify({ email: user.email, password: 'test' }),
     }),
   )
+  expect(readSession()).toEqual({ id: 1, role: 'technician', email: user.email })
+  // Les appels suivants portent l'identifiant du compte (en-tête X-User-Id)
+  await sessionFetch('/api/tasks')
+  expect(new Headers(fetch.mock.lastCall[1].headers).get('X-User-Id')).toBe('1')
+})
+it('vérifie la session gardée et l’oublie si le compte n’existe plus', async () => {
+  const { auth } = await import('./session.js')
+  const fetch = vi.fn(async () => new Response(null, { status: 401 }))
+  vi.stubGlobal('fetch', fetch)
+  // Sans session gardée, aucun appel
+  expect(await auth.current()).toBeNull()
+  expect(fetch).not.toHaveBeenCalled()
+  storeSession({ id: 9, role: 'admin' })
+  expect(await auth.current()).toBeNull()
+  expect(readSession()).toBeNull()
+})
+it('modifie le profil et le mot de passe avec les routes des comptes', async () => {
+  const { auth } = await import('./session.js')
+  storeSession({ id: 1, role: 'researcher', email: 'e@planlab.fr' })
+  const fetch = vi.fn(async () =>
+    Response.json({ id: 1, email: 'e@planlab.fr', firstName: 'Emma', lastName: 'Roux' }),
+  )
+  vi.stubGlobal('fetch', fetch)
+  expect((await auth.profile(' Emma ', 'Roux')).name).toBe('Emma Roux')
+  expect(fetch).toHaveBeenLastCalledWith(
+    expect.stringMatching(/users\/me$/),
+    expect.objectContaining({ method: 'PUT', body: '{"firstName":"Emma","lastName":"Roux"}' }),
+  )
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })))
+  await auth.password('Ancien#2027', 'Nouveau#2027')
+  expect(fetch).toBeDefined()
+  vi.stubGlobal('fetch', async () => new Response(null, { status: 400 }))
+  await expect(auth.password('Faux#2027', 'Nouveau#2027')).rejects.toThrow('actuel incorrect')
+  await expect(auth.forgot('e@planlab.fr')).rejects.toThrow('indisponible')
+})
+it('garde les profils de démonstration quand la connexion est désactivée', async () => {
+  vi.stubEnv('VITE_AUTH_ENABLED', 'false')
+  const { auth, authEnabled } = await import('./session.js')
+  expect(authEnabled).toBe(false)
+  expect(await auth.current()).toBeNull()
+  await expect(auth.login('a@b.fr', 'x')).rejects.toThrow('démonstration')
 })
 it('distingue une session absente, des identifiants invalides et un refus', async () => {
-  vi.stubEnv('VITE_AUTH_ENABLED', 'true')
   const { auth } = await import('./session.js')
   vi.stubGlobal('fetch', async () => new Response(null, { status: 401 }))
+  storeSession({ id: 1, role: 'admin' })
   expect(await auth.current()).toBeNull()
   await expect(auth.login('', '')).rejects.toThrow('incorrect')
   vi.stubGlobal('fetch', async () => new Response(null, { status: 403 }))
   await expect(auth.login('', '')).rejects.toThrow('administrateur')
 })
-it('signale une session expirée lors du chargement des données', async () => {
+it('signale une session expirée lors du chargement des données et l’oublie', async () => {
   const dispatchEvent = vi.fn()
   vi.stubGlobal('window', { dispatchEvent })
   vi.stubGlobal('fetch', async () => new Response(null, { status: 401 }))
+  storeSession({ id: 1, role: 'admin' })
   await sessionFetch('/api/tasks')
   expect(dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'planlab:expired' }))
+  expect(readSession()).toBeNull()
 })

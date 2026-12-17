@@ -1,5 +1,10 @@
 import React, { useEffect, useState } from 'react'
-import { filterProjects, roleNames, projectAccess } from '../services/project/projectAccess.ts'
+import {
+  filterProjects,
+  roleLabel,
+  roleNames,
+  projectAccess,
+} from '../services/project/projectAccess.ts'
 import '../styles/projects.css'
 import { ProjectCreate } from './ProjectCreate.tsx'
 import { Plus } from 'lucide-react'
@@ -44,7 +49,7 @@ export function Projects({
       setProjects(
         list.map((p) =>
           visitor
-            ? { ...p, role: 'VISITOR' as const, canEdit: false }
+            ? { ...p, role: 'VISITOR' as const }
             : createdIds.has(p.id) && !p.role
               ? { ...p, role: 'OWNER' as const }
               : p,
@@ -73,6 +78,7 @@ export function Projects({
   }
 
   const results = filterProjects(projects, search, status, role)
+  // Seul un administrateur supprime un projet (PJ_1) : la colonne Actions n'apparaît que pour lui.
   const actions = results.some((p) => projectAccess(p).remove)
 
   /** Contenu du panneau : chargement, erreur, liste vide ou tableau. */
@@ -130,7 +136,7 @@ export function Projects({
                     {PROJECT_STATUSES[project.status]}
                   </span>
                 </td>
-                <td>{project.role ? roleNames[project.role] : 'Non renseigné'}</td>
+                <td>{roleLabel(project)}</td>
                 <td>{new Date(project.startedDate).toLocaleDateString('fr-FR')}</td>
                 {/* « ?? » : affiche « — » si la durée est null */}
                 <td>{project.estimatedDurationDays ?? '—'}</td>
@@ -186,7 +192,7 @@ export function Projects({
                 {label}
               </option>
             ))}
-            <option value="UNKNOWN">Non renseigné</option>
+            <option value="UNKNOWN">Aucun (administrateur)</option>
           </select>
           {!visitor && (
             <button

@@ -11,6 +11,7 @@ import { Planning } from './pages/Planning.jsx'
 import { ProjectCalendar } from './pages/ProjectCalendar.jsx'
 import { Projects } from './pages/Projects.tsx'
 import { tasksApi, saveTask } from './services/taskService.js'
+import { canEditTask } from './services/project/projectAccess.ts'
 
 export default function App() {
   return (
@@ -31,6 +32,14 @@ function Workspace() {
     return tasksApi.list()
   }
 
+  // Rôle de l'utilisateur dans chacun de ses projets (PL_1), pour le planning personnel et les droits.
+  const [projectRoles, setProjectRoles] = useState(() => new Map())
+  async function readRoles() {
+    if (demo) return
+    const mine = await projectService.getMine()
+    setProjectRoles(new Map(mine.map(({ project, role }) => [project.id, role])))
+  }
+
   const [experimental, setExperimental] = useState(() =>
     ['manager', 'technician'].includes(user.role),
   )
@@ -49,7 +58,7 @@ function Workspace() {
     setError('')
     setNotice('')
     try {
-      const list = await readTasks()
+      const [list] = await Promise.all([readTasks(), readRoles()])
       setTasks(demo ? demo.merge(list) : list)
     } catch (e) {
       setError(e.message)
@@ -68,7 +77,7 @@ function Workspace() {
       if (document.hidden || busy) return
       busy = true
       try {
-        const next = await readTasks()
+        const [next] = await Promise.all([readTasks(), readRoles()])
         if (!cancelled) setTasks(demo ? demo.merge(next) : next)
       } catch {
         // Garder le planning affiché pendant une coupure et réessayer au prochain passage.
@@ -106,13 +115,28 @@ function Workspace() {
     if (task.id) setNotice('Tâche enregistrée.')
     return saved
   }
+  /** Remplace une tâche renvoyée par l'API (affectation, échange). */
+  function replace(saved) {
+    setTasks((list) => list.map((t) => (t.id === saved.id ? saved : t)))
+  }
   const interventions = tasks.filter((t) => t.experimental)
+  // Planning personnel : l'API renvoie toutes les tâches expérimentales (PL_6) ; on garde celles de
+  // mes projets et celles qui me sont affectées. canEdit masque les modifications non autorisées.
+  const personal = (
+    demo || user.role === 'admin'
+      ? tasks
+      : tasks.filter((t) => projectRoles.has(t.projectId) || t.assigneeIds?.includes(user.id))
+  ).map((t) => ({
+    ...t,
+    canEdit: demo ? true : canEditTask(t, user.role, projectRoles.get(t.projectId)),
+  }))
   return (
     <TeamProvider
       profile={user}
       projects={demo?.projects ?? projectService}
       tasks={interventions}
       save={save}
+      onReplace={replace}
       notify={setNotice}
     >
       <Header
@@ -156,6 +180,8 @@ function Workspace() {
                 }}
                 onCreated={(project, warning) => {
                   setCreatedIds((prev) => new Set(prev).add(project.id))
+                  // Le créateur devient porteur (PJ_3) : recharger ses rôles pour le planning personnel.
+                  readRoles().catch(() => {})
                   setNotice(`Projet « ${project.name} » créé.` + (warning ? ' ' + warning : ''))
                 }}
                 onDeleted={(project) => setNotice(`Projet « ${project.name} » supprimé.`)}
@@ -211,9 +237,9 @@ function Workspace() {
         ) : (
           <PersonalScope>
             <Planning
-              tasks={tasks}
-              openTask={user.role === 'admin' ? openTask : undefined}
-              onSave={user.role === 'admin' ? save : undefined}
+              tasks={personal}
+              openTask={visitor ? undefined : openTask}
+              onSave={visitor ? undefined : save}
             />
             {modal && (
               <TaskForm task={modal.task} date={modal.date} onSave={save} onClose={close} />

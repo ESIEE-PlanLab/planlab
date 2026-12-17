@@ -62,7 +62,33 @@ it('accepte une suppression sans contenu', async () => {
   mockApi(204)
   await expect(tasksApi.remove(3)).resolves.toBeUndefined()
 })
-it('signale un conflit', async () => {
+it('signale un conflit et un refus', async () => {
   mockApi(409)
-  await expect(tasksApi.status(3, 'DONE')).rejects.toThrow('modifiée')
+  await expect(tasksApi.status(3, 'DONE')).rejects.toThrow('état actuel')
+  mockApi(403)
+  await expect(tasksApi.status(3, 'VALIDATED')).rejects.toThrow('rôle')
+})
+it('n’envoie pas les champs calculés par l’API ou l’interface', async () => {
+  const fetch = mockApi()
+  const original = { ...task, assigneeIds: [1], projectName: 'Béton', canEdit: true }
+  await saveTask(original, { ...original, scheduledDate: '2026-04-01' })
+  const sent = JSON.parse(fetch.mock.lastCall[1].body)
+  expect(sent).not.toHaveProperty('assigneeIds')
+  expect(sent).not.toHaveProperty('projectName')
+  expect(sent).not.toHaveProperty('canEdit')
+  expect(sent.scheduledDate).toBe('2026-04-01')
+})
+it('affecte les techniciens et échange une intervention', async () => {
+  const fetch = mockApi()
+  await tasksApi.assign(3, [1, 2])
+  expect(fetch).toHaveBeenLastCalledWith(
+    expect.stringMatching(/\/tasks\/3\/assignees$/),
+    expect.objectContaining({ method: 'PUT', body: '{"userIds":[1,2]}' }),
+  )
+  const second = mockApi()
+  await tasksApi.exchange(3, 4)
+  expect(second).toHaveBeenLastCalledWith(
+    expect.stringMatching(/\/tasks\/3\/exchange$/),
+    expect.objectContaining({ method: 'POST', body: '{"toUserId":4}' }),
+  )
 })

@@ -94,6 +94,7 @@ export function WeekGrid({ start, visible, weekend, selection, select, propose }
                     const editable =
                       !!propose &&
                       task.status !== 'ARCHIVED' &&
+                      task.canEdit !== false &&
                       (!team || (team.manage && task.status !== 'DONE'))
                     return (
                       <button

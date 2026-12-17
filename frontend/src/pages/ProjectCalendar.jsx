@@ -4,7 +4,7 @@ import { Planning } from './Planning.jsx'
 import { TaskForm } from '../components/ProjectTaskForm.jsx'
 import { readDates } from '../services/project/projectDates.ts'
 import dayjs from 'dayjs'
-import { projectAccess, roleNames } from '../services/project/projectAccess.ts'
+import { projectAccess, roleLabel } from '../services/project/projectAccess.ts'
 import { PROJECT_STATUSES } from '../services/project/project.constants.ts'
 import { dependencies } from '../linkedTasks.js'
 
@@ -60,7 +60,7 @@ export function ProjectCalendar({ project, tasks, save, back }) {
             <span className={'status status-' + project.status}>
               {PROJECT_STATUSES[project.status]}
             </span>{' '}
-            · {project.role ? roleNames[project.role] : 'Rôle non renseigné'}
+            · {roleLabel(project, access.admin)}
             {!access.management && ' · Lecture seule'}
           </p>
           {dates && (

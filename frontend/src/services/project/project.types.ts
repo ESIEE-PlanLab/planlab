@@ -4,11 +4,17 @@
  */
 export type ProjectStatus = 'ACTIVE' | 'PAUSED' | 'CLOSED' | 'ARCHIVED'
 
-/** Un projet renvoyé par l'API (ProjectResponse côté backend). */
+/** Rôle d'un utilisateur dans un projet (ProjectRole côté backend). */
 export type ProjectRole = 'OWNER' | 'MANAGER' | 'COLLABORATOR' | 'VISITOR'
 
+/**
+ * Un projet renvoyé par l'API (ProjectResponse côté backend), avec le rôle de l'utilisateur connecté.
+ * role est ajouté par ProjectService à partir de GET /projects/mine : null si l'utilisateur n'est pas
+ * membre (cas d'un administrateur, qui voit tous les projets).
+ */
 export interface Project {
   role?: ProjectRole | null
+  /** Plus utilisé : un collaborateur peut toujours modifier les tâches de gestion (CDCF 2.4). */
   canEdit?: boolean
   id: number
   name: string
@@ -30,6 +36,21 @@ export interface ProjectInput {
   status?: ProjectStatus
   startedDate: string
   estimatedDurationDays: number | null
+}
+
+/** Un projet de l'utilisateur et son rôle (MyProjectResponse, GET /projects/mine). */
+export interface MyProject {
+  project: Project
+  role: ProjectRole
+}
+
+/** Un membre d'un projet (MemberResponse, GET /projects/{id}/members). */
+export interface ProjectMember {
+  userId: number
+  email: string
+  firstName: string
+  lastName: string
+  role: ProjectRole
 }
 
 /** Seul un projet actif peut être modifié. */
