@@ -1,6 +1,27 @@
 import { it, expect } from 'vitest'
 import 'dayjs/locale/fr'
-import { dependencies, linkCalendar, orderedChain } from './linkedTasks.js'
+import { dependencies, linkCalendar, linkErrors, orderedChain } from './linkedTasks.js'
+
+it('contrôle le délai fixe à la création et lors du déplacement du préalable', () => {
+  const first = { id: 1, name: 'Préparation', scheduledDate: '2027-03-08' }
+  const next = {
+    name: 'Montage',
+    scheduledDate: '2027-03-12',
+    links: [{ taskId: 1, direction: 'BEFORE', flexible: false, gapDays: 4 }],
+  }
+  expect(linkErrors(next, [first])).toEqual([])
+  expect(linkErrors({ ...next, scheduledDate: '2027-03-13' }, [first])[0]).toContain('12/03/2027')
+  expect(linkErrors({ ...first, scheduledDate: '2027-03-09' }, [first, { ...next, id: 2 }])[0]).toContain('08/03/2027')
+  next.links[0].gapDays = 0
+  expect(linkErrors({ ...next, scheduledDate: first.scheduledDate }, [first])).toEqual([])
+})
+
+it('respecte la fin du préalable flexible sans imposer de date exacte', () => {
+  const first = { id: 1, scheduledDate: '2027-03-08', estimatedDurationDays: 2 }
+  const links = [{ taskId: 1, direction: 'BEFORE', flexible: true }]
+  expect(linkErrors({ scheduledDate: '2027-03-09', links }, [first])).toHaveLength(1)
+  expect(linkErrors({ scheduledDate: '2027-03-15', links }, [first])).toEqual([])
+})
 
 const tasks = [
   { id: 1, scheduledDate: '2027-03-08', links: [{ taskId: 2, direction: 'AFTER', gapDays: 4 }] },

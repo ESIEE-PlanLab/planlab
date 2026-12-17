@@ -13,7 +13,13 @@ it('affiche les bons libellés sans modifier le statut API', () => {
   expect(PLANNING_STATUSES[displayStatus(task)]).toBe('En attente')
   expect(PLANNING_STATUSES[displayStatus({ ...task, experimental: false })]).toBe('À faire')
   expect(task.status).toBe('CREATED')
-  expect(Object.values(PLANNING_LEGEND)).toEqual(['En attente', 'Validée', 'Terminée', 'Surcharge'])
+  expect(Object.values(PLANNING_LEGEND)).toEqual([
+    'À faire',
+    'En attente',
+    'Validée',
+    'Terminée',
+    'Surcharge',
+  ])
 })
 
 it('a un libellé pour chaque statut du backend', () => {

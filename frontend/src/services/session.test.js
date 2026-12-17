@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { account, globalRole, navigation, passwordError } from './session.js'
+import { account, globalRole, navigation, passwordError, visitorOnly } from './session.js'
 import { demoWorkspace } from './demo.js'
 import { projectAccess } from './project/projectAccess.ts'
 import { readSession, sessionFetch, storeSession } from './sessionFetch.ts'
@@ -42,16 +42,26 @@ it('déduit le rôle global des indicateurs du compte', () => {
   })
 })
 it('restreint les onglets techniques', () => {
-  for (const role of [
-    'owner',
-    'visitor',
-    'technician',
-    'projectManager',
-    'collaborator',
-    'researcher',
-  ])
+  for (const role of ['owner', 'technician', 'projectManager', 'collaborator', 'researcher'])
     expect(navigation(role)).toEqual(['planning', 'projects'])
-  for (const role of ['manager', 'admin']) expect(navigation(role)).toContain('availability')
+  expect(navigation('manager')).toEqual(['planning', 'projects', 'availability', 'equipment'])
+  expect(navigation('admin')).toEqual([
+    'planning',
+    'projects',
+    'availability',
+    'equipment',
+    'accounts',
+  ])
+  expect(navigation('visitor')).toEqual([])
+})
+it('distingue un visiteur exclusif des comptes cumulant plusieurs rôles', () => {
+  const shared = [{ role: 'VISITOR' }]
+  expect(visitorOnly('visitor', [])).toBe(true)
+  expect(visitorOnly('researcher', shared)).toBe(true)
+  expect(visitorOnly('researcher', [...shared, { role: 'OWNER' }])).toBe(false)
+  expect(visitorOnly('researcher', [])).toBe(false)
+  for (const role of ['admin', 'manager', 'technician'])
+    expect(visitorOnly(role, shared)).toBe(false)
 })
 it('applique les droits au projet de démonstration sans écrire sur le serveur', async () => {
   const source = { getAll: vi.fn(async () => []), create: vi.fn(), delete: vi.fn() }
@@ -129,7 +139,10 @@ it('modifie le profil et le mot de passe avec les routes des comptes', async () 
     expect.stringMatching(/users\/me$/),
     expect.objectContaining({ method: 'PUT', body: '{"firstName":"Emma","lastName":"Roux"}' }),
   )
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 204 })))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(null, { status: 204 })),
+  )
   await auth.password('Ancien#2027', 'Nouveau#2027')
   expect(fetch).toBeDefined()
   vi.stubGlobal('fetch', async () => new Response(null, { status: 400 }))

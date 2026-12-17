@@ -1,5 +1,15 @@
 import dayjs from 'dayjs'
+import { linkErrors } from './linkedTasks.js'
 import { taskEnd, tasksOnDay } from './tasks.js'
+
+export function hasWeekendTask(tasks, first, last) {
+  return tasks.some((task) => {
+    if (!task.scheduledDate || task.scheduledDate > last) return false
+    const start = dayjs(task.scheduledDate < first ? first : task.scheduledDate)
+    const weekend = start.add(start.day() === 0 ? 0 : 6 - start.day(), 'day').format('YYYY-MM-DD')
+    return weekend <= last && weekend <= taskEnd(task)
+  })
+}
 
 export function periodTasks(tasks, first, last, weekend) {
   return tasks
@@ -105,6 +115,20 @@ export function related(tasks, details, id) {
     .sort((a, b) => (a.scheduledDate || '').localeCompare(b.scheduledDate || ''))
 }
 
+export function reportError(date, today = dayjs().format('YYYY-MM-DD')) {
+  return date && date < today
+    ? 'Impossible de reporter une tâche à une date passée. Choisissez aujourd’hui ou une date ultérieure.'
+    : ''
+}
+
+export function proposedDate(scheduledDate, earliest, today = dayjs().format('YYYY-MM-DD')) {
+  if (!scheduledDate) return earliest && earliest > today ? earliest : today
+  const start = dayjs(scheduledDate)
+  const days = start.day() === 5 ? 3 : start.day() === 6 ? 2 : 1
+  const next = start.add(days, 'day').format('YYYY-MM-DD')
+  return next < today ? today : next
+}
+
 export function conflicts(task, tasks, details) {
   const meta = details[task.id] || {}
   const warnings = []
@@ -118,7 +142,7 @@ export function conflicts(task, tasks, details) {
     if (details[other.id]?.previous === task.id && taskEnd(task) >= other.scheduledDate)
       warnings.push('À terminer avant « ' + other.name + ' ».')
   }
-  return warnings
+  return [...warnings, ...linkErrors(task, tasks)]
 }
 
 export function wouldCycle(details, id, previous) {

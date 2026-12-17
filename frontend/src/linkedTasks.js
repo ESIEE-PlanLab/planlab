@@ -27,6 +27,32 @@ export function dependencies(tasks, details = {}, constraints = []) {
   )
 }
 
+// Les délais fixes relient les dates de début, y compris deux tâches le même jour.
+export function linkErrors(task, tasks) {
+  const candidate = { ...task, id: task.id ?? 'new' }
+  const byId = new Map(tasks.map((t) => [t.id, t]))
+  byId.set(candidate.id, candidate)
+  const errors = []
+  for (const { from, to, flexible, gap } of dependencies([...byId.values()])) {
+    if (from !== candidate.id && to !== candidate.id) continue
+    const before = byId.get(from)
+    const after = byId.get(to)
+    const incoming = to === candidate.id
+    const other = incoming ? before : after
+    if (!before.scheduledDate || !after.scheduledDate) {
+      errors.push('Les deux tâches liées doivent être datées pour vérifier le lien avec « ' + other.name + ' ».')
+    } else if (flexible) {
+      if (after.scheduledDate <= taskEnd(before))
+        errors.push(incoming ? 'À prévoir après la fin de « ' + before.name + ' ».' : 'À terminer avant « ' + after.name + ' ».')
+    } else {
+      const expected = dayjs(other.scheduledDate).add(incoming ? gap : -gap, 'day')
+      if (!expected.isSame(candidate.scheduledDate, 'day'))
+        errors.push('Le lien fixe avec « ' + other.name + ' » impose un début le ' + expected.format('DD/MM/YYYY') + ' (+' + gap + ' j).')
+    }
+  }
+  return errors
+}
+
 export function connectedIds(edges, id) {
   const ids = new Set([id])
   for (const current of ids) {

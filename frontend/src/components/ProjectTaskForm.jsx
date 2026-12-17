@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { Dialog } from './Dialog.jsx'
+import { linkErrors } from '../linkedTasks.js'
 import { DateChoice, Field, useValidation, invalidRange } from './CreationFields.tsx'
 
 export function TaskForm({
@@ -52,6 +53,16 @@ export function TaskForm({
     )
       errors['gap' + link.taskId] = 'Indiquez un délai entier positif ou nul.'
   }
+  const constraints = links.map(({ taskId, flexible, gap }) => ({
+    taskId,
+    direction: 'BEFORE',
+    flexible,
+    gapDays: flexible ? null : Number(gap),
+  }))
+  const linkError = start && links.length && !links.some((l) => errors['gap' + l.taskId])
+    ? linkErrors({ scheduledDate: start, links: constraints }, prerequisites).join(' ')
+    : ''
+  if (linkError) errors.start = linkError
   const { error, blur, validate } = useValidation(errors)
   function bind(key) {
     return {
@@ -80,12 +91,7 @@ export function TaskForm({
         dateFlexible: floating,
         scheduledDate: start,
         latestDate: floating ? end : null,
-        links: links.map(({ taskId, flexible, gap }) => ({
-          taskId,
-          direction: 'BEFORE',
-          flexible,
-          gapDays: flexible ? null : Number(gap),
-        })),
+        links: constraints,
       },
       experimental ? equipment.trim() : '',
     )
@@ -107,7 +113,7 @@ export function TaskForm({
       onClose={onClose}
       onSave={submit}
       submitLabel="Enregistrer la tâche"
-      submitDisabled={!!rangeError}
+      submitDisabled={!!rangeError || !!linkError}
     >
       {allowExperimental && (
         <div className="project-task-kind" role="group" aria-label="Type de tâche">
@@ -158,7 +164,7 @@ export function TaskForm({
         <Field
           label={floating ? 'Du' : 'Date de l’intervention'}
           wide={!floating}
-          error={error('start')}
+          error={linkError || error('start')}
         >
           <input type="date" {...bind('start')} />
         </Field>

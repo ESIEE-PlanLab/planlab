@@ -19,10 +19,20 @@ export const roles = {
 }
 
 export function navigation(role) {
-  if (!Object.hasOwn(roles, role)) return []
+  if (!Object.hasOwn(roles, role) || role === 'visitor') return []
   const tabs = ['planning', 'projects']
-  if (role === 'admin' || role === 'manager') tabs.push('availability', 'equipment', 'accounts')
+  if (role === 'admin' || role === 'manager') tabs.push('availability', 'equipment')
+  if (role === 'admin') tabs.push('accounts')
   return tabs
+}
+
+export function visitorOnly(role, memberships) {
+  return (
+    role === 'visitor' ||
+    (role === 'researcher' &&
+      memberships.length > 0 &&
+      memberships.every((entry) => entry.role === 'VISITOR'))
+  )
 }
 
 /** Rôle global d'un compte renvoyé par l'API (CurrentUser ou UserResponse côté backend). */
@@ -135,7 +145,11 @@ export const auth = {
   },
   /** IU_7 : la confirmation est vérifiée avant l'appel par passwordError. */
   password: (currentPassword, password) =>
-    request(PASSWORD_PATH, { currentPassword, newPassword: password, confirmation: password }, 'PUT'),
+    request(
+      PASSWORD_PATH,
+      { currentPassword, newPassword: password, confirmation: password },
+      'PUT',
+    ),
   // IU_11 n'existe pas encore dans le backend.
   forgot: async () => {
     throw Error('Récupération du mot de passe indisponible. Contactez l’administrateur.')

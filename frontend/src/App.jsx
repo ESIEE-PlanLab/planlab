@@ -1,16 +1,18 @@
 import React, { useEffect, useState } from 'react'
 import { SessionGate, useSession } from './components/Session.jsx'
-import { navigation, roles } from './services/session.js'
+import { navigation, roles, visitorOnly } from './services/session.js'
 import { projectService } from './services/project/project.service.ts'
 import { demoWorkspace } from './services/demo.js'
 import { ServicesPage } from './pages/ServicesPage.jsx'
-import { Header } from './components/Header.jsx'
+import { Header, VisitorHeader } from './components/Header.jsx'
 import { TeamProvider, PersonalScope } from './components/Team.jsx'
 import { TaskForm } from './components/TaskForm.jsx'
 import { Planning } from './pages/Planning.jsx'
 import { ProjectCalendar } from './pages/ProjectCalendar.jsx'
 import { Projects } from './pages/Projects.tsx'
 import { tasksApi, saveTask } from './services/taskService.js'
+import { linkErrors } from './linkedTasks.js'
+import { reportError } from './experimental.js'
 import { canEditTask } from './services/project/projectAccess.ts'
 
 export default function App() {
@@ -21,11 +23,12 @@ export default function App() {
   )
 }
 function Workspace() {
-  const { user } = useSession()
+  const { user, logout } = useSession()
   const [demo] = useState(() =>
     import.meta.env.DEV && user.demo ? demoWorkspace(user.role, projectService) : null,
   )
-  const visitor = user.role === 'visitor'
+  const [memberships, setMemberships] = useState([])
+  const visitor = visitorOnly(user.role, memberships)
 
   async function readTasks() {
     if (demo && visitor) return []
@@ -33,11 +36,15 @@ function Workspace() {
   }
 
   // Rôle de l'utilisateur dans chacun de ses projets (PL_1), pour le planning personnel et les droits.
-  const [projectRoles, setProjectRoles] = useState(() => new Map())
+  const projectRoles = new Map(memberships.map(({ project, role }) => [project.id, role]))
   async function readRoles() {
+    if (demo && user.role === 'visitor') {
+      const projects = await demo.projects.getAll()
+      setMemberships(projects.map((project) => ({ project, role: 'VISITOR' })))
+      return
+    }
     if (demo) return
-    const mine = await projectService.getMine()
-    setProjectRoles(new Map(mine.map(({ project, role }) => [project.id, role])))
+    setMemberships(await projectService.getMine())
   }
 
   const [experimental, setExperimental] = useState(() =>
@@ -101,13 +108,24 @@ function Workspace() {
   }
   // Change de page et efface le message de la page précédente
   function navigate(target) {
-    if (!navigation(user.role).includes(target)) return
+    if (visitor || !navigation(user.role).includes(target)) return
     setNotice('')
     setCurrentProject(null)
     setPage(target)
   }
   async function save(task, fields) {
     if (visitor) throw Error('Accès en lecture seule.')
+    const changedDate = 'scheduledDate' in fields && fields.scheduledDate !== task.scheduledDate
+    if (task.id != null && changedDate && reportError(fields.scheduledDate))
+      throw Error(reportError(fields.scheduledDate))
+    if (
+      changedDate ||
+      ('estimatedDurationDays' in fields &&
+        fields.estimatedDurationDays !== task.estimatedDurationDays)
+    ) {
+      const errors = linkErrors({ ...task, ...fields }, tasks)
+      if (errors.length) throw Error(errors.join(' '))
+    }
     const saved = demo ? demo.save(task, fields) : await saveTask(task, fields)
     setTasks((list) =>
       task.id ? list.map((t) => (t.id === saved.id ? saved : t)) : [...list, saved],
@@ -118,6 +136,60 @@ function Workspace() {
   /** Remplace une tâche renvoyée par l'API (affectation, échange). */
   function replace(saved) {
     setTasks((list) => list.map((t) => (t.id === saved.id ? saved : t)))
+  }
+  if (loading && user.role === 'researcher' && !demo)
+    return <p role="status">Chargement des accès…</p>
+  if (visitor) {
+    const shared = memberships
+      .filter((entry) => entry.role === 'VISITOR')
+      .map((entry) => entry.project)
+    const project = shared.find((p) => p.id === currentProject?.id) ?? shared[0]
+    return (
+      <>
+        <VisitorHeader project={project} />
+        <main className="workspace calendar-workspace">
+          {demo && <div className="demo-strip">Démonstration · Visiteur</div>}
+          {shared.length > 1 && (
+            <label>
+              Projet partagé
+              <select
+                value={project.id}
+                onChange={(e) =>
+                  setCurrentProject(shared.find((p) => String(p.id) === e.target.value))
+                }
+              >
+                {shared.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {loading ? (
+            <p role="status">Chargement du projet…</p>
+          ) : error ? (
+            <div role="alert">
+              {error}{' '}
+              <button className="button" onClick={reload}>
+                Réessayer
+              </button>
+            </div>
+          ) : project ? (
+            <Planning
+              key={project.id}
+              projectScope={project}
+              tasks={tasks.filter((t) => t.projectId === project.id)}
+            />
+          ) : (
+            <p>Aucun projet partagé accessible.</p>
+          )}
+          <button className="text-button" onClick={logout}>
+            Se déconnecter
+          </button>
+        </main>
+      </>
+    )
   }
   const interventions = tasks.filter((t) => t.experimental)
   // Planning personnel : l'API renvoie toutes les tâches expérimentales (PL_6) ; on garde celles de
@@ -139,18 +211,22 @@ function Workspace() {
       onReplace={replace}
       notify={setNotice}
     >
-      <Header
-        page={page}
-        onNavigate={navigate}
-        experimental={experimental}
-        onChange={(next, task) => {
-          navigate('planning')
-          if (task || next !== experimental || page !== 'planning') {
-            setRequest((prev) => (task ? { task, key: (prev?.key ?? 0) + 1 } : null))
-            setExperimental(next)
-          }
-        }}
-      />
+      {currentProject?.role === 'VISITOR' && user.role !== 'admin' ? (
+        <VisitorHeader project={currentProject} />
+      ) : (
+        <Header
+          page={page}
+          onNavigate={navigate}
+          experimental={experimental}
+          onChange={(next, task) => {
+            navigate('planning')
+            if (task || next !== experimental || page !== 'planning') {
+              setRequest((prev) => (task ? { task, key: (prev?.key ?? 0) + 1 } : null))
+              setExperimental(next)
+            }
+          }}
+        />
+      )}
       <main className="workspace calendar-workspace">
         {demo && (
           <div className="demo-strip">
@@ -172,7 +248,6 @@ function Workspace() {
             <div hidden={!!currentProject}>
               <Projects
                 service={demo?.projects ?? projectService}
-                visitor={visitor}
                 createdIds={createdIds}
                 onOpen={(project) => {
                   setNotice('')
@@ -236,11 +311,7 @@ function Workspace() {
           </>
         ) : (
           <PersonalScope>
-            <Planning
-              tasks={personal}
-              openTask={visitor ? undefined : openTask}
-              onSave={visitor ? undefined : save}
-            />
+            <Planning tasks={personal} openTask={openTask} onSave={save} />
             {modal && (
               <TaskForm task={modal.task} date={modal.date} onSave={save} onClose={close} />
             )}

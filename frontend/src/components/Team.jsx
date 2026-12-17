@@ -4,7 +4,7 @@ import { tasksApi } from '../services/taskService.js'
 import { listTechnicians } from '../services/users.js'
 import { permissions, loadInputs } from '../experimental.js'
 import dayjs from 'dayjs'
-import { dailyLoad, number, formatDay, conflicts, absent, impact } from '../experimental.js'
+import { dailyLoad, number, formatDay, conflicts, absent, impact, reportError, proposedDate } from '../experimental.js'
 import { taskEnd, reschedule } from '../tasks.js'
 import '../styles/experimental.css'
 
@@ -117,6 +117,8 @@ export function TeamProvider({
     notify(message + ' · Enregistré uniquement sur ce navigateur.')
   }
   async function save(task, fields) {
+    if (fields.scheduledDate !== task.scheduledDate && reportError(fields.scheduledDate))
+      throw Error(reportError(fields.scheduledDate))
     const rights = permissions(actor, meta(task).staff, task.assigneeIds)
     // T_3 : un technicien affecté démarre une intervention validée, puis la termine.
     const statusOnly = Object.keys(fields).length === 1 && !!fields.status
@@ -321,19 +323,7 @@ export function MovePanel({ task, done }) {
   const team = useTeam()
   const { data, meta, active, close, save, closed, notify, panel } = team
   const [date, setDate] = useState(
-    panel.date ||
-      (task.scheduledDate
-        ? dayjs(task.scheduledDate)
-            .add(
-              dayjs(task.scheduledDate).day() === 5
-                ? 3
-                : dayjs(task.scheduledDate).day() === 6
-                  ? 2
-                  : 1,
-              'day',
-            )
-            .format('YYYY-MM-DD')
-        : meta(task).from || dayjs().format('YYYY-MM-DD')),
+    () => panel.date || proposedDate(task.scheduledDate, meta(task).from),
   )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -342,11 +332,14 @@ export function MovePanel({ task, done }) {
     scheduledDate: date,
     estimatedDurationDays: panel.duration ?? task.estimatedDurationDays,
   }
+  const today = dayjs().format('YYYY-MM-DD')
+  const dateError = reportError(date, today)
   const warnings = conflicts(next, active, data.details)
   const changes = date ? impact(active, task, next, team.loadData) : []
   const info = meta(task)
   async function confirm(e) {
     e.preventDefault()
+    if (!date || reportError(date) || warnings.length) return
     setBusy(true)
     try {
       await save(task, reschedule(next, date, null, true))
@@ -377,8 +370,9 @@ export function MovePanel({ task, done }) {
       )}
       <label>
         Nouvelle date proposée
-        <input required type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <input required type="date" min={today} aria-invalid={!!dateError} value={date} onChange={(e) => setDate(e.target.value)} />
       </label>
+      {dateError && <p role="alert" className="exp-warning">{dateError}</p>}
       {(info.from || info.to) && (
         <small>
           Fenêtre souhaitée · {info.from || '—'} → {info.to || '—'}
@@ -441,6 +435,7 @@ export function MovePanel({ task, done }) {
           disabled={
             busy ||
             !date ||
+            !!dateError ||
             warnings.length > 0 ||
             (date === task.scheduledDate &&
               next.estimatedDurationDays === task.estimatedDurationDays)
