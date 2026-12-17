@@ -1,9 +1,10 @@
-// Adaptateur de développement. Les opérations d'écriture restent en mémoire.
+// Adaptateur de développement (VITE_AUTH_ENABLED=false). Les opérations d'écriture restent en mémoire.
 export function demoWorkspace(role, source) {
   const projectRoles = {
     owner: 'OWNER',
     projectManager: 'MANAGER',
     collaborator: 'COLLABORATOR',
+    researcher: 'OWNER',
     // Pour le test, le membre de l’équipe est aussi porteur de son propre projet local.
     manager: 'OWNER',
     technician: 'OWNER',
@@ -19,7 +20,6 @@ export function demoWorkspace(role, source) {
       id: -1,
       name: 'Projet de démonstration',
       role: ownRole,
-      canEdit: role === 'collaborator',
       status: 'ACTIVE',
       startedDate: new Date().toISOString().slice(0, 10),
     })

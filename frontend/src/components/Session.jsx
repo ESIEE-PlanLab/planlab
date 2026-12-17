@@ -319,12 +319,12 @@ export function AccountMenu() {
         <Dialog
           title="Mon profil"
           onClose={close}
-          onSave={async ({ name, email }) => {
-            if (!name.trim()) throw Error('Renseignez votre nom.')
+          onSave={async ({ firstName, lastName }) => {
+            if (!firstName.trim() || !lastName.trim()) throw Error('Renseignez le prénom et le nom.')
             setUser(
               user.demo
-                ? { ...user, name: name.trim(), email }
-                : await auth.profile(name.trim(), email),
+                ? { ...user, name: firstName.trim() + ' ' + lastName.trim() }
+                : await auth.profile(firstName, lastName),
             )
           }}
         >
@@ -333,11 +333,16 @@ export function AccountMenu() {
             {user.demo ? ' · Profil de démonstration, modifications temporaires.' : ''}
           </small>
           <label>
-            Nom et prénom *<input name="name" required defaultValue={user.name} />
+            Prénom *<input name="firstName" required defaultValue={user.firstName ?? user.name} />
           </label>
           <label>
-            Adresse e-mail *<input type="email" required name="email" defaultValue={user.email} />
+            Nom *<input name="lastName" required defaultValue={user.lastName ?? ''} />
           </label>
+          <label>
+            Adresse e-mail
+            <input type="email" name="email" readOnly defaultValue={user.email} />
+          </label>
+          <small>L’adresse e-mail sert d’identifiant : elle ne peut pas être modifiée ici.</small>
         </Dialog>
       )}
       {panel === 'password' && (

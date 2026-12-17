@@ -24,12 +24,19 @@ function dateLabel(date, format) {
   return label[0].toUpperCase() + label.slice(1)
 }
 
-/** Nom du projet de la tâche, chargé depuis l'API (la tâche ne contient que son id). */
-function useProjectName(projectId) {
+/**
+ * Nom du projet de la tâche. L'API le donne dans la tâche (projectName) ; sinon, en démonstration,
+ * il est chargé depuis le service des projets.
+ */
+function useProjectName(projectId, known) {
   const projectService = useProjectService()
-  const [name, setName] = useState('')
+  const [name, setName] = useState(known ?? '')
 
   useEffect(() => {
+    if (known) {
+      setName(known)
+      return
+    }
     if (projectId == null) {
       setName('')
       return
@@ -43,7 +50,7 @@ function useProjectName(projectId) {
     return () => {
       current = false
     }
-  }, [projectId, projectService])
+  }, [projectId, known, projectService])
 
   return name
 }
@@ -51,7 +58,7 @@ function useProjectName(projectId) {
 export function TaskInfo({ task, edit }) {
   const team = useTeam()
   const end = taskEnd(task)
-  const projectName = useProjectName(task.projectId)
+  const projectName = useProjectName(task.projectId, task.projectName)
   const TypeIcon = task.experimental ? FlaskConical : ClipboardList
   return (
     <article className="task-sheet">
@@ -135,7 +142,9 @@ export function TaskInfo({ task, edit }) {
             </p>
           ))}
         <Actions task={task} />
-        {edit && (!team || team.admin) && task.status !== 'ARCHIVED' && (
+        {/* TG_3, TE_4 : canEdit est calculé par l'application ; le responsable technique modifie
+            les tâches expérimentales. Le serveur refuse (403) toute modification non autorisée. */}
+        {edit && (team ? team.manage : task.canEdit !== false) && task.status !== 'ARCHIVED' && (
           <button className="button primary small" onClick={() => edit(task)}>
             <Pencil size={15} /> Modifier la tâche
           </button>

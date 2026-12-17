@@ -10,10 +10,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.planlab.AbstractIntegrationTest;
+import com.planlab.AdminByDefault;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
@@ -24,6 +27,8 @@ import org.springframework.test.web.servlet.MockMvc;
  * MockMvc calls the application directly, without opening a network port.
  */
 @AutoConfigureMockMvc
+@Import(AdminByDefault.class)
+@Sql("/test-users.sql")
 class TaskApiIT extends AbstractIntegrationTest {
 
     @Autowired

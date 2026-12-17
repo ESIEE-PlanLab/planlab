@@ -17,9 +17,14 @@ public record TaskResponse(
         Task.Status status,
         int minStaff,
         Long projectId,
-        List<LinkResponse> links) {
+        List<LinkResponse> links,
+        List<Long> assigneeIds) {
 
     static TaskResponse from(Task task, List<TaskLink> links) {
+        return from(task, links, List.of());
+    }
+
+    static TaskResponse from(Task task, List<TaskLink> links, List<Long> assigneeIds) {
         return new TaskResponse(
                 task.getId(),
                 task.getName(),
@@ -35,6 +40,7 @@ public record TaskResponse(
                 task.getProjectId(),
                 links.stream()
                         .map(link -> LinkResponse.from(link, task.getId()))
-                        .toList());
+                        .toList(),
+                assigneeIds);
     }
 }

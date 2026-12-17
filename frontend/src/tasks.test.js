@@ -1,5 +1,12 @@
 import { it, expect } from 'vitest'
-import { tasksOnDay, displayStatus, PLANNING_STATUSES, PLANNING_LEGEND } from './tasks.js'
+import {
+  tasksOnDay,
+  displayStatus,
+  reschedule,
+  STATUSES,
+  PLANNING_STATUSES,
+  PLANNING_LEGEND,
+} from './tasks.js'
 
 it('affiche les bons libellés sans modifier le statut API', () => {
   const task = { status: 'CREATED', experimental: true }
@@ -7,6 +14,31 @@ it('affiche les bons libellés sans modifier le statut API', () => {
   expect(PLANNING_STATUSES[displayStatus({ ...task, experimental: false })]).toBe('À faire')
   expect(task.status).toBe('CREATED')
   expect(Object.values(PLANNING_LEGEND)).toEqual(['En attente', 'Validée', 'Terminée', 'Surcharge'])
+})
+
+it('a un libellé pour chaque statut du backend', () => {
+  expect(Object.keys(STATUSES)).toEqual([
+    'CREATED',
+    'VALIDATED',
+    'REFUSED',
+    'IN_PROGRESS',
+    'DONE',
+    'CANCELLED',
+    'ARCHIVED',
+  ])
+  for (const status of Object.keys(STATUSES))
+    for (const experimental of [true, false])
+      expect(PLANNING_STATUSES[displayStatus({ status, experimental })]).toBeTruthy()
+  expect(displayStatus({ status: 'IN_PROGRESS' })).toBe('RUNNING')
+  expect(PLANNING_STATUSES.RUNNING).toBe('En cours')
+})
+
+it('n’envoie pas les champs en lecture seule lors d’un déplacement', () => {
+  const task = { id: 4, assigneeIds: [1], scheduledDate: '2027-03-12', estimatedDurationDays: 1 }
+  const fields = reschedule(task, '2027-03-15', null, true)
+  expect(fields).not.toHaveProperty('id')
+  expect(fields).not.toHaveProperty('assigneeIds')
+  expect(fields.scheduledDate).toBe('2027-03-15')
 })
 
 const done = { id: 1, scheduledDate: '2026-12-31', estimatedDurationDays: 1.5, status: 'DONE' }

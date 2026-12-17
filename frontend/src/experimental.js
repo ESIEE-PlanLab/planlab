@@ -16,12 +16,19 @@ export function periodTasks(tasks, first, last, weekend) {
     )
 }
 
-export function permissions(profile, staff = []) {
+/**
+ * Droits sur le planning expérimental (CDCF 2.4) : le responsable technique valide, refuse, déplace
+ * et affecte (manage) ; il met aussi à jour l'avancement, comme les techniciens affectés (progress).
+ * Les affectations viennent de l'API (assigneeIds) ou, en démonstration, des noms simulés (staff).
+ */
+export function permissions(profile, staff = [], assigneeIds = []) {
   const admin = profile?.role === 'admin'
+  const manage = admin || profile?.role === 'manager'
+  const assigned = staff.includes(profile?.name) || assigneeIds.includes(profile?.id)
   return {
     admin,
-    manage: admin || profile?.role === 'manager',
-    progress: admin || (profile?.role === 'technician' && staff.includes(profile.name)),
+    manage,
+    progress: manage || (profile?.role === 'technician' && assigned),
   }
 }
 
@@ -55,7 +62,7 @@ export function dailyLoad(tasks, date, { people, absences, details }) {
     const days = task.estimatedDurationDays
     if (days == null) return { total: null, capacity, excess: null }
     const fraction = Math.min(1, days - dayjs(date).diff(task.scheduledDate, 'day'))
-    const staff = details[task.id]?.staff?.length || 0
+    const staff = task.assigneeIds?.length || details[task.id]?.staff?.length || 0
     total += Math.max(staff, task.minStaff) * fraction
   }
   total = Math.round(total * 10000) / 10000

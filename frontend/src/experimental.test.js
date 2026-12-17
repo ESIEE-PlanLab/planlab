@@ -20,13 +20,19 @@ it('récapitule chaque intervention visible une fois en respectant les limites e
 import { permissions, requestedIn } from './experimental.js'
 it('garde la consultation par défaut et réserve les décisions aux responsables et administrateurs', () => {
   expect(permissions()).toEqual({ admin: false, manage: false, progress: false })
-  expect(permissions({ role: 'manager' })).toEqual({ admin: false, manage: true, progress: false })
+  // Le responsable technique met aussi à jour l'avancement des interventions (T_3)
+  expect(permissions({ role: 'manager' })).toEqual({ admin: false, manage: true, progress: true })
   expect(permissions({ role: 'admin' })).toEqual({ admin: true, manage: true, progress: true })
 })
 it('limite les changements d’avancement aux interventions affectées au membre', () => {
   const user = { role: 'technician', name: 'A' }
   expect(permissions(user, ['B']).progress).toBe(false)
   expect(permissions(user, ['A'])).toEqual({ admin: false, manage: false, progress: true })
+})
+it('reconnaît les affectations enregistrées sur le serveur', () => {
+  const user = { role: 'technician', name: 'Chloé Durand', id: 3 }
+  expect(permissions(user, [], [4]).progress).toBe(false)
+  expect(permissions(user, [], [3, 4]).progress).toBe(true)
 })
 it('retrouve la demande flottante dans les mois de sa fenêtre', () => {
   const meta = { from: '2027-03-30', to: '2027-04-04' }
@@ -57,6 +63,10 @@ it('ne déduit aucune capacité des affectations locales, même sur une tâche d
   expect(
     dailyLoad([long], '2027-01-13', loadInputs({}, { people: ['A'], absences: [] })).excess,
   ).toBe(1)
+})
+it('compte les techniciens affectés sur le serveur dans la charge', () => {
+  const assigned = { ...task, assigneeIds: [1, 2, 3] }
+  expect(dailyLoad([assigned], '2027-03-12', team).total).toBe(3)
 })
 it('conserve les fractions et calcule les absences sans doubler une personne', () => {
   expect(dailyLoad([task, other], '2027-03-13', team).total).toBe(2.5)

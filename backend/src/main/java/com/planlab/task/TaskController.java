@@ -1,5 +1,6 @@
 package com.planlab.task;
 
+import com.planlab.user.CurrentUser;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -15,15 +16,18 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * REST API of the tasks. Only handles HTTP: the rules are in TaskService.
+ * REST API of the tasks. Only handles HTTP: the rules are in TaskService and TaskRules.
+ * Every route needs the X-User-Id header (401 otherwise). A task the user cannot see gives 404.
  *
  * <pre>
- * GET    /api/tasks              list of the tasks
- * GET    /api/tasks/{id}         one task                       (404 if unknown)
- * POST   /api/tasks              create a task                  (201, 400 if invalid)
- * PUT    /api/tasks/{id}         replace a task                 (409 if archived)
- * PATCH  /api/tasks/{id}/status  change only the status         (409 if archived)
- * DELETE /api/tasks/{id}         delete a task                  (204)
+ * GET    /api/tasks                  visible tasks: every experimental task, management tasks of the user's projects
+ * GET    /api/tasks/{id}             one task
+ * POST   /api/tasks                  create a task                         TG_1, TE_1 (201, 400, 403, 409)
+ * PUT    /api/tasks/{id}             replace a task                        TG_3, TE_4 (403, 409 if archived)
+ * PATCH  /api/tasks/{id}/status      change only the status                TG_4, TE_3, T_3 (403, 409)
+ * DELETE /api/tasks/{id}             delete a task                         T_1, TG_2, TE_2 (204, 403, 409)
+ * PUT    /api/tasks/{id}/assignees   assign technical team members         TE_5 (400, 403, 409)
+ * POST   /api/tasks/{id}/exchange    give one's place to another member    T_4 (400, 403, 409)
  * </pre>
  */
 @RestController
@@ -37,34 +41,44 @@ class TaskController {
     }
 
     @GetMapping
-    List<TaskResponse> list() {
-        return service.findAll();
+    List<TaskResponse> list(CurrentUser user) {
+        return service.findAll(user);
     }
 
     @GetMapping("/{id}")
-    TaskResponse get(@PathVariable Long id) {
-        return service.get(id);
+    TaskResponse get(@PathVariable Long id, CurrentUser user) {
+        return service.get(id, user);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    TaskResponse create(@Valid @RequestBody TaskRequest request) {
-        return service.create(request);
+    TaskResponse create(@Valid @RequestBody TaskRequest request, CurrentUser user) {
+        return service.create(request, user);
     }
 
     @PutMapping("/{id}")
-    TaskResponse update(@PathVariable Long id, @Valid @RequestBody TaskRequest request) {
-        return service.update(id, request);
+    TaskResponse update(@PathVariable Long id, @Valid @RequestBody TaskRequest request, CurrentUser user) {
+        return service.update(id, request, user);
     }
 
     @PatchMapping("/{id}/status")
-    TaskResponse changeStatus(@PathVariable Long id, @Valid @RequestBody StatusRequest request) {
-        return service.changeStatus(id, request.status());
+    TaskResponse changeStatus(@PathVariable Long id, @Valid @RequestBody StatusRequest request, CurrentUser user) {
+        return service.changeStatus(id, request.status(), user);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void delete(@PathVariable Long id) {
-        service.delete(id);
+    void delete(@PathVariable Long id, CurrentUser user) {
+        service.delete(id, user);
+    }
+
+    @PutMapping("/{id}/assignees")
+    TaskResponse assign(@PathVariable Long id, @Valid @RequestBody AssigneesRequest request, CurrentUser user) {
+        return service.assign(id, request.userIds(), user);
+    }
+
+    @PostMapping("/{id}/exchange")
+    TaskResponse exchange(@PathVariable Long id, @Valid @RequestBody ExchangeRequest request, CurrentUser user) {
+        return service.exchange(id, request.toUserId(), user);
     }
 }

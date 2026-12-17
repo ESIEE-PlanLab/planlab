@@ -29,17 +29,31 @@ export function TaskForm({ task, date, onSave, onClose }) {
   const choices = (projects ?? []).filter(
     (project) => project.status === 'ACTIVE' || project.id === task.projectId,
   )
+  // Seule une tâche expérimentale est validée ou refusée (TE_3).
+  const statusChoices = Object.keys(STATUSES).filter(
+    (v) => experimental || !['VALIDATED', 'REFUSED'].includes(v),
+  )
 
   async function submit(values) {
     const name = values.name.trim()
     if (!name) throw new Error('Saisissez un nom.')
     if (!values.projectId) throw new Error(TASK_PROJECT_REQUIRED)
+    // Date flottante : début au plus tôt et au plus tard, gardés par le serveur (dateFlexible).
+    // En modification, une fenêtre existante est gardée tant que la date reste dedans.
+    const scheduledDate = (floating ? values.from : values.date) || null
+    const keepWindow =
+      !floating &&
+      !!task.dateFlexible &&
+      !!scheduledDate &&
+      (!task.latestDate || task.latestDate >= scheduledDate)
     const fields = {
       name,
       description: values.description.trim(),
       activityType: values.activityType.trim(),
       experimental: !!team || values.type === 'experimental',
-      scheduledDate: values.date || null,
+      scheduledDate,
+      dateFlexible: floating || keepWindow,
+      latestDate: floating ? values.to || null : keepWindow ? task.latestDate : null,
       estimatedDurationDays: values.duration ? Number(values.duration) : null,
       minStaff: Number(values.staff),
       status: floating ? 'CREATED' : values.status,
@@ -150,7 +164,7 @@ export function TaskForm({ task, date, onSave, onClose }) {
           <label>
             Statut
             <select name="status" disabled={locked} defaultValue={task.status ?? 'CREATED'}>
-              {Object.keys(STATUSES).map((v) => (
+              {statusChoices.map((v) => (
                 <option key={v} value={v}>
                   {PLANNING_STATUSES[displayStatus({ status: v, experimental })]}
                 </option>
