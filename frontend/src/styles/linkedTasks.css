@@ -104,6 +104,8 @@
   flex: none;
   stroke-width: 2.5;
 }
+.month-grid:has(.month-task[aria-pressed='true']) .month-task[aria-pressed='false']:not([data-chain-id]),
+.week-board:has(.week-task[aria-pressed='true']) .week-task[aria-pressed='false'],
 .dependencies .month-task:not([data-chain-id]) {
   background: #e8edf2;
   color: var(--muted);

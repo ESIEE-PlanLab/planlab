@@ -21,7 +21,7 @@ import { TeamDialogs } from '../components/TeamDialogs.jsx'
 import { dependencies, linkCalendar, connectedIds } from '../linkedTasks.js'
 import { LinkedTasks } from '../components/LinkedTasks.jsx'
 import { TaskSummary } from '../components/TaskSummary.jsx'
-import { periodTasks } from '../experimental.js'
+import { hasWeekendTask, periodTasks, reportError } from '../experimental.js'
 
 const DATE = 'YYYY-MM-DD'
 const VIEWS = { week: 'Semaine', month: 'Mois', semester: 'Semestre' }
@@ -79,7 +79,7 @@ export function Planning({
   const [date, setDate] = useState(() => initialTask?.scheduledDate || dayjs().format(DATE))
   const [view, setView] = useState('month')
   const [query, setQuery] = useState('')
-  const [weekend, setWeekend] = useState(true)
+  const [weekendChoice, setWeekendChoice] = useState(null)
   const grid = view === 'month'
   const weekly = view === 'week'
   const [type, setType] = useState('')
@@ -109,13 +109,12 @@ export function Planning({
       person,
       type,
       status,
-      weekend,
+      weekendChoice,
       button: document.activeElement,
     }
     setSelectedTaskId(id)
     setLinkView(grid ? 'month' : 'week')
     setLinkOffset(0)
-    if (!grid && view !== 'week') setWeekend(true)
     setViewMode('linkedTasks')
   }
   function leaveLinks() {
@@ -125,7 +124,7 @@ export function Planning({
     setPerson(saved.person)
     setType(saved.type)
     setStatus(saved.status)
-    setWeekend(saved.weekend)
+    setWeekendChoice(saved.weekendChoice)
     setViewMode('normal')
     setSelectedTaskId(null)
   }
@@ -139,16 +138,6 @@ export function Planning({
   const current = dayjs(date).locale('fr')
   const month = current.format('YYYY-MM')
   const moving = team?.panel?.name === 'move'
-  let day = date
-  if (!weekend && (grid || weekly) && (current.day() === 0 || current.day() === 6)) {
-    const friday = current.startOf('week').add(4, 'day')
-    day = (friday.isBefore(start, 'day') ? friday.add(3, 'day') : friday).format(DATE)
-  }
-  const selection = {
-    day: !dayFocus ? null : day,
-    taskId,
-    createdId: created?.id,
-  }
   function reset() {
     setDayFocus(false)
     setWeekFocus(false)
@@ -158,7 +147,6 @@ export function Planning({
     setQuery('')
     setProject('')
     setPerson('')
-    setWeekend(true)
   }
   useEffect(() => {
     if (!created) return
@@ -220,6 +208,24 @@ export function Planning({
   const linkMonthStart = current.startOf('month')
   const linkStart = linkMonthStart.add(linkOffset, 'month')
   const linkTasks = linked && tasks.filter((t) => chainIds.has(t.id) || filtered.includes(t))
+  const [displayStart, displayEnd] = linked
+    ? period(linkedMonth ? linkStart : dayjs(selectedLink?.scheduledDate || undefined).add(linkOffset, 'week'), linkView)
+    : [start, end]
+  const firstDate = displayStart.format(DATE)
+  const lastDate = displayEnd.format(DATE)
+  const automatic = hasWeekendTask(linkTasks || filtered, firstDate, lastDate)
+  const periodKey = firstDate + '/' + lastDate + '/' + automatic
+  const weekend = weekendChoice?.key === periodKey ? weekendChoice.show : automatic
+  let day = date
+  if (!weekend && (grid || weekly) && (current.day() === 0 || current.day() === 6)) {
+    const friday = current.startOf('week').add(4, 'day')
+    day = (friday.isBefore(start, 'day') ? friday.add(3, 'day') : friday).format(DATE)
+  }
+  const selection = {
+    day: !dayFocus ? null : day,
+    taskId,
+    createdId: created?.id,
+  }
   const linkGrid =
     linked && !linkedMonth
       ? linkCalendar(linkTasks, links, selectedTaskId, linkOffset, weekend)
@@ -227,7 +233,6 @@ export function Planning({
   function linkPeriod(task, scale) {
     const scheduled = dayjs(task?.scheduledDate || date)
     setLinkOffset(scale === 'month' ? scheduled.startOf('month').diff(linkMonthStart, 'month') : 0)
-    if ([0, 6].includes(scheduled.day())) setWeekend(true)
   }
   function chooseLinked(task) {
     if (task.id === selectedTaskId) {
@@ -284,6 +289,7 @@ export function Planning({
       ? taskEnd({ ...task, scheduledDate: start })
       : dayjs(nextEnd).subtract(1, 'millisecond').format(DATE)
     if (end >= start && (start !== task.scheduledDate || end !== taskEnd(task))) {
+      if (team && reportError(start)) return team.notify(reportError(start))
       if (team)
         return team.open('move', task, {
           date: start,
@@ -330,7 +336,6 @@ export function Planning({
         beforeTask.current = null
         if (projectScope && task.scheduledDate && !summary.includes(task)) {
           setDate(task.scheduledDate)
-          if ([0, 6].includes(dayjs(task.scheduledDate).day())) setWeekend(true)
         }
         if (hasLinks(task.id)) openLinks(task.id)
         else setTaskId(task.id)
@@ -527,10 +532,13 @@ export function Planning({
                     setStatus('')
                     setType('')
                     setPerson('')
-                    setWeekend(true)
+                    setWeekendChoice(null)
                     setLinkOffset(0)
                   }
-                : reset
+                : () => {
+                    reset()
+                    setWeekendChoice(null)
+                  }
             }
           >
             Réinitialiser
@@ -543,7 +551,7 @@ export function Planning({
               onChange={(e) => {
                 if (!linked && !e.target.checked && [0, 6].includes(current.day()))
                   setDayFocus(false)
-                setWeekend(e.target.checked)
+                setWeekendChoice({ key: periodKey, show: e.target.checked })
               }}
             />
             Afficher le week-end

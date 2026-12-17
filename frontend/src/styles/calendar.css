@@ -39,6 +39,19 @@
   background: white;
   border: 1px solid white;
 }
+.topbar .shared-project {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.topbar .read-only-badge {
+  margin-left: auto;
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: #374f67;
+  font-size: 13px;
+  font-weight: 600;
+}
 .topbar nav {
   display: flex;
   gap: clamp(6px, 1vw, 18px);

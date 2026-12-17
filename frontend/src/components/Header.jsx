@@ -7,6 +7,28 @@ import { Dialog } from './Dialog.jsx'
 import { useTeam } from './Team.jsx'
 import { formatDay } from '../experimental.js'
 import logo from '../assets/emgcu.png'
+
+function Brand() {
+  return (
+    <span className="brand">
+      <img className="brand-logo" src={logo} alt="Université Gustave Eiffel" />
+      PlanLab
+    </span>
+  )
+}
+
+export function VisitorHeader({ project }) {
+  return (
+    <header className="topbar">
+      <div className="top-inner">
+        <Brand />
+        <strong className="shared-project">{project?.name}</strong>
+        <span className="read-only-badge">Lecture seule</span>
+      </div>
+    </header>
+  )
+}
+
 export function Header({ page, onNavigate, experimental, onChange }) {
   const team = useTeam()
   const { user } = useSession()
@@ -40,10 +62,7 @@ export function Header({ page, onNavigate, experimental, onChange }) {
     <>
       <header className="topbar">
         <div className="top-inner">
-          <span className="brand">
-            <img className="brand-logo" src={logo} alt="Université Gustave Eiffel" />
-            PlanLab
-          </span>
+          <Brand />
           <nav aria-label="Navigation principale">
             <button
               aria-current={page === 'planning' && !experimental ? 'page' : undefined}

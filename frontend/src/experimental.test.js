@@ -1,5 +1,26 @@
 import { it, expect } from 'vitest'
-import { periodTasks } from './experimental.js'
+import { hasWeekendTask, periodTasks, proposedDate, reportError } from './experimental.js'
+
+it('détecte seulement les week-ends occupés dans la période affichée', () => {
+  const occupied = (...tasks) => hasWeekendTask(tasks, '2026-12-14', '2026-12-20')
+  expect(occupied()).toBe(false)
+  expect(occupied({ scheduledDate: '2026-12-18' }, { scheduledDate: '2026-12-26' })).toBe(false)
+  expect(occupied({ scheduledDate: '2026-12-18', estimatedDurationDays: 2 })).toBe(true)
+  expect(occupied({ scheduledDate: '2026-12-20' })).toBe(true)
+  expect(occupied({ scheduledDate: '2026-12-12', estimatedDurationDays: 3 })).toBe(false)
+  expect(occupied({ scheduledDate: null })).toBe(false)
+})
+
+it('ne propose jamais une date passée pour une ancienne intervention', () => {
+  expect(proposedDate('2026-12-01', null, '2026-12-17')).toBe('2026-12-17')
+  expect(proposedDate('2026-12-18', null, '2026-12-17')).toBe('2026-12-21')
+})
+
+it('refuse un report dans le passé et accepte le jour courant et les jours suivants', () => {
+  expect(reportError('2026-12-31', '2027-01-01')).toBeTruthy()
+  expect(reportError('2027-01-01', '2027-01-01')).toBe('')
+  expect(reportError('2027-01-02', '2027-01-01')).toBe('')
+})
 it('récapitule chaque intervention visible une fois en respectant les limites et le week-end', () => {
   const entries = [
     { name: 'B', scheduledDate: '2026-12-19', estimatedDurationDays: 3 },
