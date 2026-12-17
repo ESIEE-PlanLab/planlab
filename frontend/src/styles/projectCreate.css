@@ -1,36 +1,141 @@
-/* Page « Créer un projet » : un formulaire, avec un encadré d'information en haut */
-.project-form {
-  display: grid;
-  gap: 16px;
-  max-width: 760px;
-  padding: 24px;
+.dialog.creation-dialog {
+  width: min(740px, calc(100% - 28px));
+  max-height: calc(100dvh - 28px);
+  overflow: hidden;
 }
-.project-form label {
-  display: grid;
-  gap: 6px;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-.project-form input,
-.project-form textarea {
-  width: 100%;
-  font-weight: 400;
-}
-.field-error {
-  color: #9c1c2e;
-  font-size: 0.8125rem;
-  font-weight: 400;
-}
-.form-actions {
+.creation-dialog form {
   display: flex;
-  justify-content: flex-end;
-  gap: 10px;
+  flex-direction: column;
+  max-height: calc(100dvh - 32px);
 }
-.project-info {
+.creation-dialog .dialog-header {
+  background: var(--navy);
+  color: white;
+  padding: 16px 22px;
+}
+.creation-dialog .dialog-header h2 {
+  color: white;
+  font-size: 1.28rem;
+  margin: 0 0 3px;
+}
+.creation-dialog .dialog-header small {
+  color: #dfe5e9;
+  font-size: 13px;
+}
+.creation-dialog .icon-button {
+  color: white;
+  background: transparent;
+  border-color: transparent;
+}
+.creation-dialog .icon-button:not(:disabled):hover {
+  background: #ffffff20;
+}
+.creation-dialog .dialog-body {
+  overflow-y: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px 22px;
+}
+.creation-dialog .dialog-actions {
+  padding: 12px 22px;
+}
+.creation-section,
+.duration-unit,
+.dependency-row {
   display: grid;
-  gap: 4px;
-  padding: 12px 16px;
-  border-radius: 8px;
-  color: var(--teal);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px 16px;
+}
+.creation-section {
+  flex: none;
+}
+.creation-section + .creation-section {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.creation-section h3,
+.creation-section .wide {
+  grid-column: 1/-1;
+}
+.creation-section h3 {
+  margin: 0;
+  font-size: 1.04rem;
+}
+.creation-section textarea {
+  resize: vertical;
+  min-height: 60px;
+}
+.creation-section input[readonly] {
+  background: #f4f6f8;
+}
+.creation-section [aria-invalid='true'] {
+  border-color: #b01932;
+  background: #fff7f8;
+}
+.creation-section .field-error {
+  font-size: 13px;
+  font-weight: 500;
+  color: #9c1c2e;
+}
+.date-choice {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  min-width: 0;
+}
+.date-choice legend {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 7px;
+  padding: 0;
+}
+.date-choice div {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.date-choice button {
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: white;
+  color: var(--navy);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 9px 16px;
+}
+.date-choice button[aria-pressed='true'] {
   background: var(--mint);
+  color: var(--teal);
+  border-color: var(--teal);
+}
+.duration-unit {
+  gap: 8px;
+  grid-template-columns: 1.3fr 1fr;
+}
+.dependency-row {
+  grid-template-columns: 1.4fr 1.3fr 1fr auto;
+  gap: 8px;
+}
+.dependency-row .text-button {
+  align-self: start;
+  margin-top: 30px;
+}
+@media (max-width: 620px) {
+  .creation-section,
+  .dependency-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dependency-row .text-button {
+    margin-top: 0;
+    justify-self: start;
+  }
+  .creation-dialog .dialog-body {
+    padding: 16px;
+  }
+  .creation-dialog .dialog-actions {
+    padding: 10px 12px;
+  }
 }

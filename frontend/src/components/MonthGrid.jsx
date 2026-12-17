@@ -238,6 +238,7 @@ export function MonthGrid({ start, tasks, weekend, selection, select, links, cha
                                 style={{ gridRow: row + 1, '--span': dates.length }}
                                 title={label}
                                 aria-label={label}
+                                data-created={selection?.createdId === task.id}
                                 aria-pressed={selection?.taskId === task.id}
                                 onClick={(event) => {
                                   const cell = event.currentTarget

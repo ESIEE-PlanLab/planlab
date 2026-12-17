@@ -1,4 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { useSession, AccountMenu } from './Session.jsx'
+import { navigation } from '../services/session.js'
+import { serviceLabels } from '../pages/ServicesPage.jsx'
 import { Bell } from 'lucide-react'
 import { Dialog } from './Dialog.jsx'
 import { useTeam } from './Team.jsx'
@@ -6,6 +9,7 @@ import { formatDay } from '../experimental.js'
 import logo from '../assets/emgcu.png'
 export function Header({ page, onNavigate, experimental, onChange }) {
   const team = useTeam()
+  const { user } = useSession()
   const [showNotifications, setShowNotifications] = useState(false)
   const events = team.manage ? team.data.events : []
   const alerts = team.manage
@@ -54,7 +58,7 @@ export function Header({ page, onNavigate, experimental, onChange }) {
               Planning expérimental
             </button>
             <button
-              aria-current={page !== 'planning' ? 'page' : undefined}
+              aria-current={page === 'projects' ? 'page' : undefined}
               onClick={() => {
                 team.close()
                 setShowNotifications(false)
@@ -63,6 +67,21 @@ export function Header({ page, onNavigate, experimental, onChange }) {
             >
               Projets
             </button>
+            {navigation(user.role)
+              .filter((key) => serviceLabels[key])
+              .map((key) => (
+                <button
+                  key={key}
+                  aria-current={page === key ? 'page' : undefined}
+                  onClick={() => {
+                    team.close()
+                    setShowNotifications(false)
+                    onNavigate(key)
+                  }}
+                >
+                  {serviceLabels[key]}
+                </button>
+              ))}
           </nav>
           <div className="account-tools">
             <button
@@ -77,9 +96,7 @@ export function Header({ page, onNavigate, experimental, onChange }) {
                 {count || ''}
               </span>
             </button>
-            <button className="account" disabled title="Compte indisponible">
-              Mon compte
-            </button>
+            <AccountMenu />
           </div>
         </div>
       </header>

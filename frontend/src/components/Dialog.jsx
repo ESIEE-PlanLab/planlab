@@ -1,6 +1,14 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
-export function Dialog({ title, onClose, onSave, submitLabel = 'Enregistrer', children }) {
+export function Dialog({
+  title,
+  onClose,
+  onSave,
+  submitLabel = 'Enregistrer',
+  creation = false,
+  submitDisabled = false,
+  children,
+}) {
   const ref = useRef(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -13,15 +21,19 @@ export function Dialog({ title, onClose, onSave, submitLabel = 'Enregistrer', ch
 
   async function submit(event) {
     event.preventDefault()
-    if (saving || !onSave) return
+    if (saving || submitDisabled || !onSave) return
     setSaving(true)
     setError('')
     try {
       const values = Object.fromEntries(new FormData(event.currentTarget))
-      await onSave(values)
+      if ((await onSave(values)) === false) {
+        requestAnimationFrame(() => ref.current?.querySelector('[aria-invalid="true"]')?.focus())
+        return
+      }
       onClose()
     } catch (error) {
       setError(error.message)
+    } finally {
       setSaving(false)
     }
   }
@@ -29,16 +41,19 @@ export function Dialog({ title, onClose, onSave, submitLabel = 'Enregistrer', ch
   return (
     <dialog
       ref={ref}
-      className="dialog"
+      className={creation ? 'dialog creation-dialog' : 'dialog'}
       aria-label={title}
       onCancel={(event) => {
         event.preventDefault()
         if (!saving) onClose()
       }}
     >
-      <form onSubmit={submit}>
+      <form onSubmit={submit} noValidate={creation}>
         <header className="dialog-header">
-          <h2>{title}</h2>
+          <div>
+            <h2>{title}</h2>
+            {creation && <small>* Champs obligatoires</small>}
+          </div>
           <button
             type="button"
             className="icon-button"
@@ -62,7 +77,7 @@ export function Dialog({ title, onClose, onSave, submitLabel = 'Enregistrer', ch
             {onSave ? 'Annuler' : 'Fermer'}
           </button>
           {onSave && (
-            <button className="button primary" disabled={saving}>
+            <button className="button primary" disabled={saving || submitDisabled}>
               {saving ? 'Enregistrement…' : submitLabel}
             </button>
           )}

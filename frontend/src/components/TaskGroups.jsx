@@ -36,7 +36,7 @@ export function PersonalCard({ task, onOpen, daily = false }) {
         ) : (
           <span>
             <CalendarDays size={14} aria-hidden="true" />
-            {dates}
+            {task.scheduledDate ? dates : 'À planifier'}
           </span>
         )}
         {task.estimatedDurationDays != null && (

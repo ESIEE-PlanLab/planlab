@@ -5,7 +5,11 @@
 export type ProjectStatus = 'ACTIVE' | 'PAUSED' | 'CLOSED' | 'ARCHIVED'
 
 /** Un projet renvoyé par l'API (ProjectResponse côté backend). */
+export type ProjectRole = 'OWNER' | 'MANAGER' | 'COLLABORATOR' | 'VISITOR'
+
 export interface Project {
+  role?: ProjectRole | null
+  canEdit?: boolean
   id: number
   name: string
   description: string | null

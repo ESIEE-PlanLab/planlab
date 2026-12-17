@@ -9,20 +9,32 @@ import { PersonalCard, TaskGroups } from './TaskGroups.jsx'
 
 const shortDate = (date) => dayjs(date).locale('fr').format('D MMM')
 
-export function TaskSummary({ tasks, period, open, filtered, clearWeek, clearDay, showClose }) {
+export function TaskSummary({
+  tasks,
+  period,
+  open,
+  filtered,
+  clearWeek,
+  clearDay,
+  showClose,
+  projectScope,
+  createDay,
+}) {
   const team = useTeam()
   const title = clearDay
     ? 'Tâches du jour'
     : clearWeek
       ? 'Tâches de la semaine'
-      : 'Récapitulatif des tâches'
+      : projectScope
+        ? 'Tâches du projet'
+        : 'Récapitulatif des tâches'
   return (
     <aside className="semester-sidebar task-summary" aria-label={title}>
       <header className="task-hero">
         {(clearDay || clearWeek) && (
           <button type="button" className="detail-return" onClick={clearDay || clearWeek}>
             <ArrowLeft size={14} aria-hidden="true" />
-            Revenir au récapitulatif
+            {projectScope ? 'Retour aux tâches du projet' : 'Revenir au récapitulatif'}
           </button>
         )}
         <span>{period}</span>
@@ -31,13 +43,20 @@ export function TaskSummary({ tasks, period, open, filtered, clearWeek, clearDay
         </h2>
       </header>
       <div className="semester-list">
+        {createDay && (
+          <button className="button primary" onClick={createDay}>
+            Créer une tâche ce jour
+          </button>
+        )}
         {!tasks.length && (
           <p className="day-empty">
             {filtered
               ? 'Aucune tâche ne correspond aux filtres sélectionnés.'
               : clearDay
                 ? 'Aucune tâche prévue ce jour-là.'
-                : 'Aucune tâche prévue sur cette période.'}
+                : projectScope && !clearWeek
+                  ? 'Aucune tâche dans ce projet.'
+                  : 'Aucune tâche prévue sur cette période.'}
           </p>
         )}
         <TaskGroups tasks={tasks}>

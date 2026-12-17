@@ -1,3 +1,4 @@
+import { sessionFetch } from '../sessionFetch.ts'
 import { API_URL } from '../../config.ts'
 import {
   PROJECT_CREATE_FAILED,
@@ -26,7 +27,7 @@ export class ProjectService {
 
   /** GET /projects : tous les projets. */
   async getAll(): Promise<Project[]> {
-    const response = await fetch(this.url)
+    const response = await sessionFetch(this.url)
 
     if (!response.ok) {
       throw new Error(PROJECTS_LOAD_FAILED)
@@ -36,7 +37,7 @@ export class ProjectService {
 
   /** GET /projects/{id} : un projet. */
   async get(id: number): Promise<Project> {
-    const response = await fetch(`${this.url}/${id}`)
+    const response = await sessionFetch(`${this.url}/${id}`)
 
     if (response.status === 404) {
       // 404 = le projet n'existe pas
@@ -51,7 +52,7 @@ export class ProjectService {
 
   /** POST /projects : crée un projet et renvoie le projet créé. */
   async create(input: ProjectInput): Promise<Project> {
-    const response = await fetch(this.url, {
+    const response = await sessionFetch(this.url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
@@ -62,6 +63,7 @@ export class ProjectService {
       throw new Error(PROJECT_INVALID)
     }
 
+    if (response.status === 409) throw new Error('Ce projet existe déjà.')
     if (!response.ok) {
       throw new Error(PROJECT_CREATE_FAILED)
     }
@@ -70,7 +72,7 @@ export class ProjectService {
 
   /** PUT /projects/{id} : remplace tout le projet et renvoie le projet modifié. */
   async update(id: number, input: ProjectInput): Promise<Project> {
-    const response = await fetch(`${this.url}/${id}`, {
+    const response = await sessionFetch(`${this.url}/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
@@ -94,7 +96,7 @@ export class ProjectService {
 
   /** DELETE /projects/{id} : supprime un projet. */
   async delete(id: number): Promise<void> {
-    const response = await fetch(`${this.url}/${id}`, { method: 'DELETE' })
+    const response = await sessionFetch(`${this.url}/${id}`, { method: 'DELETE' })
 
     if (response.status === 409) {
       // 409 = le projet contient encore des tâches

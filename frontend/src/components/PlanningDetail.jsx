@@ -15,10 +15,9 @@ import './taskDetail.css'
 import { tasksOnDay, taskEnd, taskType } from '../tasks.js'
 import { Status } from './Status.jsx'
 import { PersonalCard, TaskGroups } from './TaskGroups.jsx'
-import { Actions, useTeam } from './Team.jsx'
+import { Actions, useTeam, useProjectService } from './Team.jsx'
 import { conflicts } from '../experimental.js'
 import { PROJECT_UNAVAILABLE } from '../services/project/project.constants.ts'
-import { projectService } from '../services/project/project.service.ts'
 
 function dateLabel(date, format) {
   const label = dayjs(date).locale('fr').format(format)
@@ -27,6 +26,7 @@ function dateLabel(date, format) {
 
 /** Nom du projet de la tâche, chargé depuis l'API (la tâche ne contient que son id). */
 function useProjectName(projectId) {
+  const projectService = useProjectService()
   const [name, setName] = useState('')
 
   useEffect(() => {
@@ -43,7 +43,7 @@ function useProjectName(projectId) {
     return () => {
       current = false
     }
-  }, [projectId])
+  }, [projectId, projectService])
 
   return name
 }
@@ -118,6 +118,15 @@ export function TaskInfo({ task, edit }) {
             </dd>
           </div>
         </dl>
+        {task.prerequisiteNames && (
+          <>
+            {task.experimental && <p>Équipement requis · {task.equipment || 'Non renseigné'}</p>}
+            <p>
+              {task.prerequisiteNames.length > 1 ? 'Tâches préalables' : 'Tâche préalable'} ·{' '}
+              {task.prerequisiteNames.join(', ') || 'Aucune'}
+            </p>
+          </>
+        )}
         {team?.meta(task).equipment && <p>Équipement · {team.meta(task).equipment}</p>}
         {team &&
           conflicts(task, team.active, team.data.details).map((w) => (
@@ -126,7 +135,7 @@ export function TaskInfo({ task, edit }) {
             </p>
           ))}
         <Actions task={task} />
-        {(!team || team.admin) && task.status !== 'ARCHIVED' && (
+        {edit && (!team || team.admin) && task.status !== 'ARCHIVED' && (
           <button className="button primary small" onClick={() => edit(task)}>
             <Pencil size={15} /> Modifier la tâche
           </button>

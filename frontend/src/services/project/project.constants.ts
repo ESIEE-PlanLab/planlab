@@ -13,7 +13,7 @@ export const PROJECT_STATUSES = {
 
 export const PROJECT_NAME_REQUIRED = 'Renseignez le nom du projet.'
 export const PROJECT_DESCRIPTION_REQUIRED = 'Renseignez la description du projet.'
-export const PROJECT_START_DATE_REQUIRED = 'Choisissez la date de début.'
+export const PROJECT_DEADLINE_REQUIRED = 'Choisissez l’échéance du projet.'
 export const PROJECT_DURATION_INVALID = 'La durée doit être supérieure à 0.'
 
 // Erreurs liées au projet d'une tâche

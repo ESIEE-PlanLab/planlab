@@ -1,14 +1,14 @@
 import React, { useEffect, useState } from 'react'
 import { Dialog } from './Dialog.jsx'
-import { useTeam } from './Team.jsx'
+import { useTeam, useProjectService } from './Team.jsx'
 import { conflicts, wouldCycle } from '../experimental.js'
 import { TASK_PROJECT_REQUIRED } from '../services/project/project.constants.ts'
-import { projectService } from '../services/project/project.service.ts'
 import { STATUSES, PLANNING_STATUSES, displayStatus } from '../tasks.js'
 
 export function TaskForm({ task, date, onSave, onClose }) {
   const locked = task.status === 'ARCHIVED'
   const team = useTeam()
+  const projectService = useProjectService()
   const info = team?.meta(task) ?? {}
   const [planned, setPlanned] = useState(task.scheduledDate ?? date ?? '')
   const [experimental, setExperimental] = useState(!!task.experimental)

@@ -63,6 +63,9 @@ function periodLabel(date, view, start, end) {
 
 export function Planning({
   tasks: source,
+  projectScope,
+  created,
+  createDay,
   openTask,
   onSave,
   experimental = false,
@@ -144,6 +147,7 @@ export function Planning({
   const selection = {
     day: !dayFocus ? null : day,
     taskId,
+    createdId: created?.id,
   }
   function reset() {
     setDayFocus(false)
@@ -156,6 +160,14 @@ export function Planning({
     setPerson('')
     setWeekend(true)
   }
+  useEffect(() => {
+    if (!created) return
+    reset()
+    if (view === 'semester') setView('month')
+    setDate(created.scheduledDate)
+    setViewMode('normal')
+    setSelectedTaskId(null)
+  }, [created])
   function go(task) {
     team.close()
     reset()
@@ -241,7 +253,7 @@ export function Planning({
   const last = focused ? current.endOf('week') : end
   const summary = periodTasks(filtered, first.format(DATE), last.format(DATE), weekend)
   const selectedTask =
-    summary.find((t) => t.id === taskId) ??
+    (projectScope ? filtered : summary).find((t) => t.id === taskId) ??
     (team?.manage && taskId != null
       ? team.tasks.find((t) => t.id === taskId && (!t.scheduledDate || team.state(t) === 'REFUSED'))
       : null)
@@ -280,22 +292,45 @@ export function Planning({
     }
   }
 
+  function backToProject() {
+    if (linked) leaveLinks()
+    setDayFocus(false)
+    setWeekFocus(false)
+    setTaskId(null)
+    beforeTask.current = null
+  }
+  const projectTasks =
+    projectScope && !dayFocus && !focused
+      ? [...filtered].sort(
+          (a, b) =>
+            (a.scheduledDate || '9999').localeCompare(b.scheduledDate || '9999') ||
+            a.name.localeCompare(b.name, 'fr'),
+        )
+      : null
   const sidebar = moving ? (
     <MovePanel key={team.panel.task.id} task={team.panel.task} done={go} />
-  ) : !selectedTask && (team || !dayFocus) ? (
+  ) : !selectedTask && (team || projectScope || !dayFocus) ? (
     <TaskSummary
-      showClose={grid && !dayFocus && (!team || (team.manage && !team.closed(date)))}
+      projectScope={projectScope}
+      createDay={dayFocus && createDay ? () => createDay(day) : null}
+      showClose={!projectScope && grid && !dayFocus && team?.manage && !team.closed(date)}
       key={dayFocus ? day : 'summary'}
-      tasks={dayFocus ? tasksOnDay(summary, day) : summary}
+      tasks={dayFocus ? tasksOnDay(summary, day) : (projectTasks ?? summary)}
       period={
         dayFocus
           ? current.format('dddd D MMMM YYYY')
-          : periodLabel(date, focused ? 'week' : view, first, last)
+          : projectTasks
+            ? projectScope.name
+            : periodLabel(date, focused ? 'week' : view, first, last)
       }
       clearDay={dayFocus ? () => setDayFocus(false) : null}
       filtered={hasFilters}
       open={(task) => {
         beforeTask.current = null
+        if (projectScope && task.scheduledDate && !summary.includes(task)) {
+          setDate(task.scheduledDate)
+          if ([0, 6].includes(dayjs(task.scheduledDate).day())) setWeekend(true)
+        }
         if (hasLinks(task.id)) openLinks(task.id)
         else setTaskId(task.id)
       }}
@@ -306,17 +341,19 @@ export function Planning({
       key={day + '-' + selectedTask?.id}
       pinned
       returnLabel={
-        selectedTask && dayFocus
-          ? 'Revenir aux tâches du jour'
-          : focused
-            ? 'Revenir aux tâches de la semaine'
-            : 'Revenir au récapitulatif'
+        projectScope
+          ? 'Retour aux tâches du projet'
+          : selectedTask && dayFocus
+            ? 'Revenir aux tâches du jour'
+            : focused
+              ? 'Revenir aux tâches de la semaine'
+              : 'Revenir au récapitulatif'
       }
       day={day}
       task={selectedTask}
       tasks={summary}
       select={select}
-      close={selectedTask ? closeDetail : () => setDayFocus(false)}
+      close={projectScope ? backToProject : selectedTask ? closeDetail : () => setDayFocus(false)}
       edit={openTask}
       filtered={hasFilters}
     />
@@ -332,9 +369,11 @@ export function Planning({
             else closeDetail()
           }
         }}
-        aria-label={experimental ? 'Planning expérimental' : 'Planning personnel'}
+        aria-label={
+          projectScope?.name ?? (experimental ? 'Planning expérimental' : 'Planning personnel')
+        }
       >
-        {linked && !linkedMonth && (
+        {linked && !linkedMonth && !projectScope && (
           <h2 className="dependency-heading">
             {experimental ? 'Planning expérimental' : 'Planning personnel'}
           </h2>
@@ -362,6 +401,11 @@ export function Planning({
             >
               <ChevronRight size={16} />
             </button>
+            {created && (
+              <span className="project-created" role="status">
+                Tâche créée
+              </span>
+            )}
             {!linked && grid && team?.closed(date) && (
               <span className="exp-ok">Planning fermé</span>
             )}
@@ -416,28 +460,37 @@ export function Planning({
               onChange={(e) => setQuery(e.target.value)}
             />
           </label>
-          <label title={team ? undefined : 'Projets indisponibles dans l’API'}>
-            Projet
-            <select disabled={!team} value={project} onChange={(e) => setProject(e.target.value)}>
-              <option value="">Tous les projets</option>
-              {team &&
-                [...new Set(tasks.map((t) => team.meta(t).project).filter(Boolean))].map((p) => (
-                  <option key={p}>{p}</option>
-                ))}
-            </select>
-          </label>
-          <label title={team ? undefined : 'Affectations indisponibles dans l’API'}>
-            Personne
-            <select disabled={!team} value={person} onChange={(e) => setPerson(e.target.value)}>
-              <option value="">Toute l’équipe</option>
-              {team && <option value="none">Sans affectation</option>}
-              {team?.data.people.map((p) => (
-                <option key={p} value={'@' + p}>
-                  {p}
-                </option>
-              ))}
-            </select>
-          </label>
+          {!projectScope && (
+            <>
+              {' '}
+              <label title={team ? undefined : 'Projets indisponibles dans l’API'}>
+                Projet
+                <select
+                  disabled={!team}
+                  value={project}
+                  onChange={(e) => setProject(e.target.value)}
+                >
+                  <option value="">Tous les projets</option>
+                  {team &&
+                    [...new Set(tasks.map((t) => team.meta(t).project).filter(Boolean))].map(
+                      (p) => <option key={p}>{p}</option>,
+                    )}
+                </select>
+              </label>
+              <label title={team ? undefined : 'Affectations indisponibles dans l’API'}>
+                Personne
+                <select disabled={!team} value={person} onChange={(e) => setPerson(e.target.value)}>
+                  <option value="">Toute l’équipe</option>
+                  {team && <option value="none">Sans affectation</option>}
+                  {team?.data.people.map((p) => (
+                    <option key={p} value={'@' + p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
           {!experimental && (
             <label>
               Type de tâche
@@ -517,14 +570,16 @@ export function Planning({
             links={links}
             weekend={weekend}
             returnLabel={
-              dayFocus
-                ? 'Revenir aux tâches du jour'
-                : focused
-                  ? 'Revenir aux tâches de la semaine'
-                  : 'Revenir au récapitulatif'
+              projectScope
+                ? 'Retour aux tâches du projet'
+                : dayFocus
+                  ? 'Revenir aux tâches du jour'
+                  : focused
+                    ? 'Revenir aux tâches de la semaine'
+                    : 'Revenir au récapitulatif'
             }
             choose={chooseLinked}
-            close={leaveLinks}
+            close={projectScope ? backToProject : leaveLinks}
           >
             {linkedMonth && (
               <MonthGrid
@@ -559,7 +614,7 @@ export function Planning({
                   weekend={weekend}
                   selection={selection}
                   select={select}
-                  propose={propose}
+                  propose={projectScope || !onSave || (team && !team.manage) ? undefined : propose}
                 />
               ) : grid ? (
                 <MonthGrid

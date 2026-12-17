@@ -92,6 +92,7 @@ export function WeekGrid({ start, visible, weekend, selection, select, propose }
                       .join(' – ')
                     const label = [task.name, PLANNING_STATUSES[state], period].join(' · ')
                     const editable =
+                      !!propose &&
                       task.status !== 'ARCHIVED' &&
                       (!team || (team.manage && task.status !== 'DONE'))
                     return (
@@ -112,6 +113,7 @@ export function WeekGrid({ start, visible, weekend, selection, select, propose }
                           e.stopPropagation()
                           drop(e, dateAt(e, dates))
                         }}
+                        data-created={selection?.createdId === task.id}
                         aria-pressed={selection?.taskId === task.id}
                         onClick={(e) =>
                           select({ day: e.detail ? dateAt(e, dates) : date, taskId: task.id })

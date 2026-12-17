@@ -34,7 +34,7 @@ it('retrouve la demande flottante dans les mois de sa fenêtre', () => {
   expect(requestedIn({}, meta, '2027-04')).toBe(true)
   expect(requestedIn({}, meta, '2027-05')).toBe(false)
 })
-import { dailyLoad, impact, related, wouldCycle, conflicts } from './experimental.js'
+import { dailyLoad, impact, related, wouldCycle, conflicts, loadInputs } from './experimental.js'
 const team = { people: ['A', 'B', 'C', 'D'], absences: [], details: { 2: { previous: 1 } } }
 const task = {
   id: 1,
@@ -44,6 +44,20 @@ const task = {
   name: 'A',
 }
 const other = { ...task, id: 2, minStaff: 3, name: 'B' }
+it('ne déduit aucune capacité des affectations locales, même sur une tâche de 56 jours', () => {
+  const long = { ...task, scheduledDate: '2026-12-16', estimatedDurationDays: 56 }
+  const inputs = loadInputs({ 1: { staff: ['Alex'] } })
+  expect(dailyLoad([long], '2027-01-13', inputs)).toEqual({
+    total: 2,
+    capacity: null,
+    excess: null,
+  })
+  const changes = impact([task, other], task, { ...task, scheduledDate: '2027-03-15' }, inputs)
+  expect(changes.every((c) => c.before.excess === null && c.after.excess === null)).toBe(true)
+  expect(
+    dailyLoad([long], '2027-01-13', loadInputs({}, { people: ['A'], absences: [] })).excess,
+  ).toBe(1)
+})
 it('conserve les fractions et calcule les absences sans doubler une personne', () => {
   expect(dailyLoad([task, other], '2027-03-13', team).total).toBe(2.5)
   expect(

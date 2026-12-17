@@ -1,9 +1,10 @@
+import { sessionFetch } from './sessionFetch.ts'
 const base = (import.meta.env.VITE_API_URL || '/api').replace(/\/+$/, '')
 
 async function request(path = '', method = 'GET', body) {
   let response
   try {
-    response = await fetch(base + '/tasks' + path, {
+    response = await sessionFetch(base + '/tasks' + path, {
       method,
       headers: body ? { 'Content-Type': 'application/json' } : undefined,
       body: JSON.stringify(body),

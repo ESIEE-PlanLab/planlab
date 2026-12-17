@@ -40,6 +40,11 @@ export function absent(absences, person, first, last = first) {
   return absences.some((a) => a.person === person && a.start <= last && a.end >= first)
 }
 
+// Les membres et absences simulés servent aux affectations, jamais à la capacité réelle.
+export function loadInputs(details, availability) {
+  return { details, people: availability?.people ?? [], absences: availability?.absences ?? [] }
+}
+
 export function dailyLoad(tasks, date, { people, absences, details }) {
   const capacity = people.length
     ? people.filter((name) => !absent(absences, name, date)).length

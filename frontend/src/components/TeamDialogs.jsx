@@ -106,6 +106,7 @@ function Assignment({ task, swap }) {
 }
 
 export function TeamDialogs({ month }) {
+  const { actor, manage } = useTeam()
   const {
     data,
     update,
@@ -183,6 +184,11 @@ export function TeamDialogs({ month }) {
         title="Déclarer une absence"
         onClose={close}
         onSave={({ person, start, end, remove }) => {
+          if (!manage) {
+            person = actor.name
+            if (remove && data.absences[Number(remove)]?.person !== person)
+              throw Error('Action non autorisée.')
+          }
           if (remove) {
             update(
               { absences: data.absences.filter((_, i) => String(i) !== remove) },
@@ -214,11 +220,10 @@ export function TeamDialogs({ month }) {
         {local}
         <label>
           Technicien
-          <select name="person">
-            <option value="">Choisir une personne</option>
-            {data.people.map((p) => (
-              <option key={p}>{p}</option>
-            ))}
+          <select name="person" disabled={!manage} defaultValue={manage ? '' : actor.name}>
+            {!manage && <option value={actor.name}>{actor.name}</option>}
+            {manage && <option value="">Choisir une personne</option>}
+            {manage && data.people.map((p) => <option key={p}>{p}</option>)}
           </select>
         </label>
         <label>
@@ -234,11 +239,14 @@ export function TeamDialogs({ month }) {
             Ou retirer une absence
             <select name="remove">
               <option value="">Aucune</option>
-              {data.absences.map((a, i) => (
-                <option key={i} value={i}>
-                  {a.person} · {a.start} → {a.end}
-                </option>
-              ))}
+              {data.absences.map(
+                (a, i) =>
+                  (manage || a.person === actor.name) && (
+                    <option key={i} value={i}>
+                      {a.person} · {a.start} → {a.end}
+                    </option>
+                  ),
+              )}
             </select>
           </label>
         )}

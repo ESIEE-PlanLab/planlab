@@ -53,10 +53,16 @@ it('appelle la bonne route pour chaque action', async () => {
   const fakeFetch = mockApi()
 
   await service.getAll()
-  expect(fakeFetch).toHaveBeenLastCalledWith('http://test/api/projects')
+  expect(fakeFetch).toHaveBeenLastCalledWith('http://test/api/projects', {
+    credentials: 'include',
+    cache: 'no-store',
+  })
 
   await service.get(7)
-  expect(fakeFetch).toHaveBeenLastCalledWith('http://test/api/projects/7')
+  expect(fakeFetch).toHaveBeenLastCalledWith('http://test/api/projects/7', {
+    credentials: 'include',
+    cache: 'no-store',
+  })
 
   await service.create(input)
   expect(fakeFetch.mock.lastCall?.[0]).toBe('http://test/api/projects')

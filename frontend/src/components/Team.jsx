@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useRef } from 'react'
-import { permissions } from '../experimental.js'
+import { projectService } from '../services/project/project.service.ts'
+import { permissions, loadInputs } from '../experimental.js'
 import dayjs from 'dayjs'
 import { dailyLoad, number, formatDay, conflicts, absent, impact } from '../experimental.js'
 import { taskEnd, reschedule } from '../tasks.js'
@@ -8,23 +9,36 @@ import '../styles/experimental.css'
 const KEY = 'planlab.experimental.v1'
 const initial = { people: [], absences: [], closed: {}, details: {}, events: [] }
 const Team = createContext(null)
+const ProjectsContext = createContext(projectService)
+export const useProjectService = () => useContext(ProjectsContext)
 const TaskDetails = createContext({})
 export const useTaskDetails = () => useContext(TaskDetails)
 export function PersonalScope({ children }) {
   return <Team.Provider value={null}>{children}</Team.Provider>
 }
 export const useTeam = () => useContext(Team)
-export function TeamProvider({ children, tasks: source, save: saveServer, notify, profile }) {
-  const [preview, setPreview] = useState('reader')
-  const local = !profile
-  const actor =
-    profile ??
-    (preview.startsWith('@') ? { role: 'technician', name: preview.slice(1) } : { role: preview })
+export function TeamProvider({
+  children,
+  tasks: source,
+  save: saveServer,
+  notify,
+  profile,
+  projects = projectService,
+  availability = null,
+}) {
+  const local = !!profile.demo
+  const actor = profile
   const { manage, admin } = permissions(actor)
-  const key = local ? KEY + '.preview' : KEY
+  const key =
+    local && profile.role === 'visitor'
+      ? KEY + '.demo.visitor'
+      : local
+        ? KEY + '.preview'
+        : KEY + '.' + profile.id
   const [data, setData] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem(key) || 'null') || initial
+      const existing = JSON.parse(localStorage.getItem(key) || 'null')
+      return existing || initial
     } catch {
       return initial
     }
@@ -32,13 +46,14 @@ export function TeamProvider({ children, tasks: source, save: saveServer, notify
   const [panel, setPanel] = useState(null)
   const latest = useRef(data)
   const drafts = data.drafts || {}
-  const tasks = local
-    ? [
-        ...source.map((t) => ({ ...t, ...drafts[t.id], links: t.links })),
-        ...Object.values(drafts).filter((t) => t.id < 0),
-      ]
-    : source
-  const meta = (t) => data.details[t.id] || {}
+  const tasks =
+    local && actor.role !== 'visitor'
+      ? [
+          ...source.map((t) => ({ ...t, ...drafts[t.id], links: t.links })),
+          ...Object.values(drafts).filter((t) => t.id < 0),
+        ]
+      : source
+  const meta = (t) => ({ ...data.details[t.id], ...(t.staff ? { staff: t.staff } : {}) })
   const state = (t) =>
     t.status === 'CREATED' && meta(t).refused
       ? 'REFUSED'
@@ -96,36 +111,39 @@ export function TeamProvider({ children, tasks: source, save: saveServer, notify
     setData(initial)
     notify('Simulation réinitialisée. Les tâches du serveur sont inchangées.')
   }
-  const load = (date) => dailyLoad(active, date, data)
+  const loadData = loadInputs(data.details, availability)
+  const load = (date) => dailyLoad(active, date, loadData)
   return (
-    <Team.Provider
-      value={{
-        actor,
-        manage,
-        admin,
-        local,
-        preview,
-        setPreview,
-        clearPreview,
-        data,
-        update,
-        change,
-        meta,
-        load,
-        active,
-        tasks,
-        state,
-        open,
-        close,
-        panel,
-        save,
-        closed,
-        late,
-        notify: (message) => notify(message + (local ? ' · Simulation locale.' : '')),
-      }}
-    >
-      <TaskDetails.Provider value={data.details}>{children}</TaskDetails.Provider>
-    </Team.Provider>
+    <ProjectsContext.Provider value={projects}>
+      <Team.Provider
+        value={{
+          actor,
+          manage,
+          admin,
+          local,
+
+          clearPreview,
+          data,
+          update,
+          change,
+          meta,
+          load,
+          loadData,
+          active,
+          tasks,
+          state,
+          open,
+          close,
+          panel,
+          save,
+          closed,
+          late,
+          notify: (message) => notify(message + (local ? ' · Simulation locale.' : '')),
+        }}
+      >
+        <TaskDetails.Provider value={data.details}>{children}</TaskDetails.Provider>
+      </Team.Provider>
+    </ProjectsContext.Provider>
   )
 }
 
@@ -205,47 +223,24 @@ export function Actions({ task, compact = false }) {
   )
 }
 
-export function TeamTools({ reset }) {
+export function TeamTools() {
   const team = useTeam()
-  const { open, data } = team
+  if (team.actor.role !== 'technician' && !team.manage) return null
   return (
     <div className="exp-tools">
-      {team.local && (
-        <label>
-          Profil simulé{' '}
-          <select
-            value={team.preview}
-            onChange={(e) => {
-              team.close()
-              reset()
-              team.setPreview(e.target.value)
-            }}
-          >
-            <option value="reader">Lecture seule</option>
-            <option value="manager">Responsable technique</option>
-            {data.people.map((p) => (
-              <option key={p} value={'@' + p}>
-                Technicien · {p}
-              </option>
-            ))}
-            <option value="admin">Administrateur</option>
-          </select>
-        </label>
-      )}
-      {team.manage && !team.admin && (
-        <button className="button" onClick={() => open('absence')}>
+      {!team.admin && (
+        <button className="button" onClick={() => team.open('absence')}>
           Déclarer une absence
         </button>
       )}
-      {team.local && team.admin && data.events.length > 0 && (
-        <button className="button" onClick={() => open('clear')}>
+      {team.local && team.admin && team.data.events.length > 0 && (
+        <button className="button" onClick={() => team.open('clear')}>
           Réinitialiser la simulation
         </button>
       )}
     </div>
   )
 }
-
 export function MovePanel({ task, done }) {
   const team = useTeam()
   const { data, meta, active, close, save, closed, notify, panel } = team
@@ -272,7 +267,7 @@ export function MovePanel({ task, done }) {
     estimatedDurationDays: panel.duration ?? task.estimatedDurationDays,
   }
   const warnings = conflicts(next, active, data.details)
-  const changes = date ? impact(active, task, next, data) : []
+  const changes = date ? impact(active, task, next, team.loadData) : []
   const info = meta(task)
   async function confirm(e) {
     e.preventDefault()
@@ -333,7 +328,7 @@ export function MovePanel({ task, done }) {
             {number(after.capacity)}
           </div>
           {after.excess == null ? (
-            <small>Capacité ou durée à renseigner</small>
+            <small>Capacité ou durée indisponible</small>
           ) : after.excess > 0 ? (
             <span className="exp-warning">Surcharge +{number(after.excess)}</span>
           ) : (
